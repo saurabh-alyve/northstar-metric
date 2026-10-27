@@ -1,0 +1,21 @@
+{
+  "_comment": "The sidebar. Each page names a dashboard from src/config/dashboards.ts. Add a section or page here; no code change is needed for one that reuses an existing dashboard.",
+  "sections": [
+    {
+      "id": "d2c",
+      "label": "D2C",
+      "icon": "bag",
+      "pages": [
+        { "id": "sales", "label": "Sales Performance", "dashboard": "d2c" }
+      ]
+    },
+    {
+      "id": "alliances",
+      "label": "Alliances",
+      "icon": "people",
+      "pages": [
+        { "id": "channels", "label": "Channel Performance", "dashboard": "alliances" }
+      ]
+    }
+  ]
+}
