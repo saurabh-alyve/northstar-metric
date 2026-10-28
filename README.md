@@ -63,6 +63,29 @@ known to reject (`<=`, unspaced `<`/`>`, comments).
 `pickParams` reads the parameter specs from the same objects. In `named` mode it is
 unused, but a deployment that wants the SQL private should split the specs from the SQL.
 
+## Ask Northstar (the chat)
+
+A floating assistant on every dashboard, built the way Lighthouse's is: a rule-based
+intent router with **no LLM and no model-written SQL**. A question is matched to an
+intent, the intent picks catalogue queries, and the rows are worded, so every number
+is one the dashboard shows.
+
+- `src/chat.ts` is the engine; `askChat(scope, question)` is its only entry point (the
+  seam where a hosted assistant service would go, with this as the outage net).
+- `src/chatScope.ts` is what the dashboard publishes: the dashboard, date range,
+  Compare with, measure and filters. Answers read the scope when a question is sent, and
+  run the page's own queries with the page's own parameters, so they match it and cost
+  no extra query when the page has already fetched them.
+- `src/components/ChatWidget.tsx` is the panel: one transcript per dashboard and filter
+  selection, word-by-word reveal, a thinking indicator, Stop, copy, regenerate and
+  follow-up chips. In memory only.
+- A comparison named in the question ("year on year", "vs last week", "yesterday")
+  overrides Compare with for that answer.
+
+It understands: a snapshot, totals and averages, a named category or channel, top
+rankings, share, fastest growing and declining, comparisons (DoD, WoW, MoM, YoY),
+the monthly trend, the busiest weekday, and (D2C) top programs and products.
+
 ## Structure
 
 ```
@@ -73,7 +96,8 @@ src/warehouse.ts            the only place a query leaves the browser
 src/analysis.ts             rows -> what the widgets draw (pure, tested)
 src/windows.ts, dates.ts    date windows; any range, with or without data
 src/pages/Dashboard.tsx     the generic dashboard page
-src/components/             shell, filters, charts, tables
+src/components/             shell, filters, charts, tables, chat panel
+src/chat.ts, chatScope.ts   the chat engine and the scope the page publishes to it
 scripts/                    export-php, check-queries
 ```
 

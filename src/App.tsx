@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { clearSession, loadSession, refreshUserSession } from './auth';
+import ChatWidget from './components/ChatWidget';
 import { Shell } from './components/Shell';
 import { TipLayer } from './components/ui';
 import { DASHBOARDS } from './config/dashboards';
@@ -69,6 +70,7 @@ export default function App() {
         {config ? <Dashboard key={config.id} config={config} /> : <div className="dash"><div className="err">That page does not exist.</div></div>}
       </Shell>
       <TipLayer />
+      <ChatWidget />
     </>
   );
 }

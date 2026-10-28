@@ -40,3 +40,44 @@ export interface NavSection {
 export interface NavConfig {
   sections: NavSection[];
 }
+
+/* ── Chat ──────────────────────────────────────────────────────────────────
+   What the assistant sends back. The same shapes Lighthouse's chat uses, so a
+   reply is text plus optional rows, charts, blocks and follow-up chips. */
+
+export interface ChatRow { label: string; value: string }
+
+export interface ChatBlock { title: string; body: string }
+
+/** `bar` is ranked horizontal bars; `donut` a part-of-whole ring. */
+export type ChatChartType = 'bar' | 'donut';
+
+export interface ChatPoint {
+  label: string;
+  value: number;
+  color?: string;
+  /** What to print instead of the formatted value, e.g. a signed change. */
+  text?: string;
+}
+
+export interface ChatChart {
+  type: ChatChartType;
+  title?: string;
+  /** Series label shown in tooltips, e.g. "Revenue". */
+  unit?: string;
+  /** How values print. Default `number`. */
+  format?: 'number' | 'inr';
+  data: ChatPoint[];
+}
+
+export interface ChatResponse {
+  answer: string;
+  rows?: ChatRow[];
+  blocks?: ChatBlock[];
+  charts?: ChatChart[];
+  suggestions?: string[];
+}
+
+export interface ChatMessage extends ChatResponse {
+  role: 'user' | 'assistant';
+}

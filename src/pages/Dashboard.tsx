@@ -3,7 +3,7 @@
    number is a catalogue query run through the warehouse transport; nothing is
    computed from bundled data. */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, Seg, Skeleton } from '../components/ui';
 import { FilterBar, type FilterField } from '../components/FilterBar';
 import { presetRange, type PresetId } from '../presets';
@@ -19,6 +19,7 @@ import { daysBetween, fmtDate, fyStart, monthsBetween, today } from '../dates';
 import { fmt, inr, n, num, type Measure } from '../format';
 import { compareOf, scanAll, trailingYear, windowsFor, type CompareId, type Range } from '../windows';
 import { useRows } from '../useRows';
+import { setChatScope } from '../chatScope';
 
 const plural = (word: string): string => {
   const w = word.toLowerCase();
@@ -33,6 +34,12 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
   const [granChoice, setGranChoice] = useState<Gran | null>(null);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [compare, setCompare] = useState<CompareId>('mom');
+
+  /* Tell the chat what is on screen, so its answers match this page. */
+  useEffect(() => {
+    setChatScope({ dashboard: config.id, range, compare, measure, selected, asOf });
+  }, [config.id, range, compare, measure, selected, asOf]);
+  useEffect(() => () => setChatScope(null), []);
 
   const days = daysBetween(range.from, range.to);
   const gran = effectiveGran(granChoice ?? autoGran(days), days);
