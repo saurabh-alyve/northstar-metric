@@ -48,6 +48,13 @@ export const ORDER_PARAM: ParamSpec = {
 export const filterParam = (what: string): ParamSpec =>
   list(`Only these ${what}. An empty list means all of them.`);
 
+/** The first day of the Indian financial year (1 April) that contains date
+ *  parameter `p`. The BI queries floor `created_at` at the current year's 1 April;
+ *  a window floors at the 1 April of the year it starts in, which is the same
+ *  floor for anything inside the current year. */
+export const fyFloor = (p: string): string =>
+  `if(toMonth({${p}:Date}) > 3, makeDate(toYear({${p}:Date}), 4, 1), makeDate(toYear({${p}:Date}) - 1, 4, 1))`;
+
 /** `col` is inside the inclusive [a, b] window. */
 export const win = (col: string, a: string, b: string): string =>
   `${col} BETWEEN {${a}:Date} AND {${b}:Date}`;

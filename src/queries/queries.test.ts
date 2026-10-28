@@ -50,6 +50,16 @@ describe.each(Object.entries(CATALOG))('%s', (key, def) => {
   });
 });
 
+describe('D2C category mapping', () => {
+  const sql = CATALOG.northstar_d2c_by_category?.sql ?? '';
+
+  it('puts CultPass Elite in Cult and Cult Pro+OnePass in its own category', () => {
+    expect(sql).toContain("WHEN p.product_name IN ('CultPass Elite') THEN 'Cult'");
+    expect(sql).toContain("WHEN p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro+One Pass'");
+    expect(sql).not.toContain('cult_fit_custom_payment');
+  });
+});
+
 describe('the catalogue', () => {
   it('uses the nine alliance sources, with no hardcoded date floor', () => {
     const sql = CATALOG.northstar_alliances_by_channel?.sql ?? '';
@@ -65,7 +75,7 @@ describe('the catalogue', () => {
     expect(sql).toContain("o.payment_status = '1'");
     expect(sql).toContain('community_id IN (814, 62)');
     expect(sql).toContain("!= 'Others'");
-    expect(sql).toContain('greaterOrEquals(o.created_at, {scan_from:Date})');
+    expect(sql).toContain('greaterOrEquals(o.created_at, if(toMonth({scan_from:Date}) > 3, makeDate(toYear({scan_from:Date}), 4, 1)');
   });
 
   it('counts an order once per distinct BI-query row, with product_name outside the grouping', () => {

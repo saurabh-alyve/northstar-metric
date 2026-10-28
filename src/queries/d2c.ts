@@ -3,20 +3,21 @@
    One base relation backs every query so they all agree on what an order is. It
    is the "Sales Performance" BI query: the same status / payment / internal-
    community exclusions and the same category mapping, with the hardcoded
-   created_at floor turned into {scan_from} and the date window into
+   created_at floor turned into the financial-year start of {scan_from} and the date window into
    {scan_from}/{scan_to}, so totals match the BI chart for the same dates. The community-attribute join filters its
    right side before joining; that is the same result as filtering in the ON
    clause and much cheaper on the 70M-row attribute table. */
 
 import type { ParamSpec, QueryDef } from './types';
-import { GRAN_PARAM, ORDER_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, inList, win } from './common';
+import { GRAN_PARAM, ORDER_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, fyFloor, inList, win } from './common';
 
 const CATEGORY = `CASE
     WHEN pa.attribute_value IN ('diagnostic1', 'diagnostic') THEN (CASE WHEN (lower(o.invoice_description) LIKE '%centre%' OR lower(o.invoice_description) LIKE '%home%') THEN 'At Home / At Centre' ELSE 'AHC' END)
     WHEN pa.attribute_value = 'medicine' THEN 'Medicine'
     WHEN pa.attribute_value IN ('ondc', 'store') THEN 'Alyve Store'
     WHEN pa.attribute_value = 'medicine' OR p.product_name = 'Tata 1mg Pharmacy' THEN 'Medicine'
-    WHEN pa.attribute_value = 'cult_fit_custom_payment' AND p.product_name IN ('CultPass Elite', 'Cult Pro+OnePass') THEN 'Cult'
+    WHEN p.product_name IN ('CultPass Elite') THEN 'Cult'
+    WHEN p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro+One Pass'
     WHEN p.product_name = 'Eye wear' THEN 'Lenskart'
     WHEN p.product_name = 'Gym Pass' THEN 'Fitpass'
     WHEN pa.attribute_value = 'wellness' AND p.product_name != 'Gym Pass' THEN 'Wellness'
@@ -60,7 +61,7 @@ const BASE = `(SELECT t.sale_order_id AS sale_order_id,
                   AND o.payment_status = '1'
                   AND o.invoice_id IS NOT NULL
                   AND o.payment_id IS NOT NULL
-                  AND greaterOrEquals(o.created_at, {scan_from:Date})
+                  AND greaterOrEquals(o.created_at, ${fyFloor('scan_from')})
                   AND ${win('o.date', 'scan_from', 'scan_to')}) AS t
           GROUP BY t.sale_order_id, t.date, t.product_category, t.actual_price, t.community_benefit_price, t.amount, t.health_wallet_cover, t.community_name) AS v`;
 
@@ -84,13 +85,14 @@ const filters = (dims: Dim[]): Record<string, ParamSpec> =>
 const ALL: Dim[] = ['categories', 'communities', 'products'];
 
 const money = (expr: string) => `round(toFloat64(${expr}), 2)`;
-/* A window reproduces the BI query's created_at floor for its own start date.
-   The scan is widened to cover every window, so the floor is applied per window:
-   an order counts if it is dated inside the window and was created on or after
-   the window's first day (the latest creation among rows collapsed into one
-   order, since the BI query floors rows before it deduplicates). */
+/* A window reproduces the BI query's created_at floor, which is 1 April of the
+   current financial year. The scan is widened to cover every window, so the
+   floor is applied per window, at 1 April of the year the window starts in: an
+   order counts if it is dated inside the window and was created on or after that
+   (the latest creation among rows collapsed into one order, since the BI query
+   floors rows before it deduplicates). */
 const inWindow = (a: string, b: string) =>
-  `${win('v.date', a, b)} AND greaterOrEquals(v.created_at, {${a}:Date})`;
+  `${win('v.date', a, b)} AND greaterOrEquals(v.created_at, ${fyFloor(a)})`;
 const windowed = (prefix: string, a: string, b: string) =>
   `countIf(${inWindow(a, b)}) AS ${prefix}_orders,
        ${money(`sumIf(v.amount, ${inWindow(a, b)})`)} AS ${prefix}_gwp`;
