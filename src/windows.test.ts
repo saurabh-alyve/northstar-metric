@@ -17,15 +17,14 @@ describe('comparison periods', () => {
   });
 
   it('feeds the chosen comparison into the windows, month over month by default', () => {
-    expect(windowsFor(range, '2026-10-28').cmp_from).toBe('2026-09-01');
-    const w = windowsFor(range, '2026-10-28', 'yoy');
+    expect(windowsFor(range).cmp_from).toBe('2026-09-01');
+    const w = windowsFor(range, 'yoy');
     expect([w.cmp_from, w.cmp_to]).toEqual(['2025-10-01', '2025-10-28']);
-    expect([w.lm_from, w.lm_to]).toEqual(['2026-09-01', '2026-09-28']);
   });
 
-  it('scans back far enough to reach a year-ago comparison, and no further for a day', () => {
-    expect(scanAll(windowsFor(range, '2026-10-28', 'yoy')).scan_from).toBe('2025-10-01');
-    expect(scanAll(windowsFor(range, '2026-10-28', 'dod')).scan_from).toBe('2026-09-01');
+  it('scans back only as far as the comparison reaches', () => {
+    expect(scanAll(windowsFor(range, 'yoy'))).toEqual({ scan_from: '2025-10-01', scan_to: '2026-10-28' });
+    expect(scanAll(windowsFor(range, 'dod'))).toEqual({ scan_from: '2026-09-30', scan_to: '2026-10-28' });
   });
 
   it('offers exactly DoD, WoW, MoM and YoY', () => {

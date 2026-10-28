@@ -83,10 +83,9 @@ queries to `src/queries`, an entry to `src/config/dashboards.ts`, and a page to
 
 ## Notes
 
-- **Any date range.** The pickers have no limits. Windows (the comparison period, this month vs
-  the same days last month) are computed from the selection and today; ranges with no data
+- **Any date range.** The pickers have no limits. The comparison period is computed from the selection; ranges with no data
   show as zero.
-- **Compare with.** One selector (DoD, WoW, MoM, YoY) sets the comparison period for the whole page: the selected range moved back a day, a week, a month or a year. The KPI changes, the dotted trend line, the summary-table comparison columns and the first takeaway all follow it. The query returns it as the `cmp_*` window; the fixed this-month-vs-same-days-last-month views are separate and do not change.
+- **Compare with.** One selector (DoD, WoW, MoM, YoY) sets the comparison period for the whole page: the selected date range moved back a day, a week, a month or a year. Every comparison follows it together with the date range: the KPI changes, the dotted trend line, the selected-period-vs-comparison chart, the summary-table comparison columns and the takeaways. The query returns it as the `cmp_*` window beside the selected one; there are no separate this-month windows.
 - **Voluntary plans** are their own D2C category: any order whose product or program name contains "voluntary". They are taken out of whatever category the shared query would have put them in (or out of Others, which it excludes), so D2C category totals now differ from the shared query by design.
 - **One query per widget family**, not per chart: `by_category` / `by_channel` feeds the
   KPIs, split, month comparison, table and takeaways at once. The backend caps results at

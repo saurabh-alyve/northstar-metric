@@ -117,12 +117,10 @@ LIMIT 100`;
 
 export const D2C_QUERIES: Record<string, QueryDef> = {
   northstar_d2c_by_category: {
-    description: 'D2C orders and revenue per product category over four windows at once: the selected period, the comparison period (the same dates a day, week, month or year earlier), this month so far, and the same days last month. KPIs, the category split, the month comparison, the summary table and the takeaways all derive from this one query.',
+    description: 'D2C orders and revenue per product category over two windows at once: the selected period and the comparison period (the same dates a day, week, month or year earlier). KPIs, the category split, the comparison chart, the summary table and the takeaways all derive from this one query.',
     sql: `SELECT v.product_category AS name,
        ${windowed('cur', 'from', 'to')},
-       ${windowed('cmp', 'cmp_from', 'cmp_to')},
-       ${windowed('mtd', 'mtd_from', 'mtd_to')},
-       ${windowed('lmtd', 'lm_from', 'lm_to')}
+       ${windowed('cmp', 'cmp_from', 'cmp_to')}
 FROM ${BASE}
 WHERE ${where(ALL)}
 GROUP BY name

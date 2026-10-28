@@ -33,28 +33,21 @@ describe('dates', () => {
 });
 
 describe('windows', () => {
-  const w = windowsFor({ from: '2026-04-01', to: '2026-04-30' }, '2026-10-23');
+  const w = windowsFor({ from: '2026-04-01', to: '2026-04-30' });
 
   it('compares with the same dates a month earlier by default, same length', () => {
     expect([w.cmp_from, w.cmp_to]).toEqual(['2026-03-01', '2026-03-30']);
     expect(daysBetween(w.cmp_from, w.cmp_to)).toBe(30);
   });
 
-  it('compares this month so far with the same days last month', () => {
-    expect(w.mtd_from).toBe('2026-10-01');
-    expect(w.mtd_to).toBe('2026-10-23');
-    expect(w.lm_from).toBe('2026-09-01');
-    expect(w.lm_to).toBe('2026-09-23');
-  });
-
-  it('scans the widest span the four windows need', () => {
-    expect(scanAll(w)).toEqual({ scan_from: '2026-03-01', scan_to: '2026-10-23' });
+  it('scans the selection and its comparison, and nothing else', () => {
+    expect(scanAll(w)).toEqual({ scan_from: '2026-03-01', scan_to: '2026-04-30' });
   });
 
   it('accepts a range with no data anywhere near it', () => {
-    const old = windowsFor({ from: '1999-01-01', to: '1999-12-31' }, '2026-10-23');
+    const old = windowsFor({ from: '1999-01-01', to: '1999-12-31' });
     expect(old.cmp_from).toBe('1998-12-01');
-    expect(scanAll(old).scan_to).toBe('2026-10-23');
+    expect(scanAll(old).scan_to).toBe('1999-12-31');
   });
 
   it('covers twelve whole months for the month-based charts', () => {

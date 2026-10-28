@@ -34,12 +34,10 @@ const windowed = (prefix: string, a: string, b: string) =>
 
 export const ALLIANCE_QUERIES: Record<string, QueryDef> = {
   northstar_alliances_by_channel: {
-    description: 'Alliance policies (orders) and premium (gwp) per channel over four windows at once: the selected period, the comparison period (the same dates a day, week, month or year earlier), this month so far, and the same days last month. KPIs, the channel ranking, the month comparison, the volume-vs-ticket map, the summary table and the takeaways all derive from it.',
+    description: 'Alliance policies (orders) and premium (gwp) per channel over two windows at once: the selected period and the comparison period (the same dates a day, week, month or year earlier). KPIs, the channel ranking, the month comparison, the volume-vs-ticket map, the summary table and the takeaways all derive from it.',
     sql: `SELECT v.channel AS name,
        ${windowed('cur', 'from', 'to')},
-       ${windowed('cmp', 'cmp_from', 'cmp_to')},
-       ${windowed('mtd', 'mtd_from', 'mtd_to')},
-       ${windowed('lmtd', 'lm_from', 'lm_to')}
+       ${windowed('cmp', 'cmp_from', 'cmp_to')}
 FROM ${BASE}
 WHERE ${where}
 GROUP BY name

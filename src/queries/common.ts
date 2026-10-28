@@ -16,19 +16,14 @@ export const SCAN_PARAMS: Record<string, ParamSpec> = {
   scan_to: date('Last day scanned (inclusive).'),
 };
 
-/** The comparison windows the dimension query reports side by side: the selected
- *  period, the comparison period (the same dates a day, week, month or year
- *  earlier), this month so far, and the same days last month. */
+/** The two windows the dimension query reports side by side: the selected period
+ *  and the comparison period, the same dates a day, week, month or year earlier. */
 export const WINDOW_PARAMS: Record<string, ParamSpec> = {
   ...SCAN_PARAMS,
   from: date('Selected period start.'),
   to: date('Selected period end.'),
   cmp_from: date('Comparison period start: the selected period moved back a day, week, month or year.'),
   cmp_to: date('Comparison period end.'),
-  mtd_from: date('First day of the current month.'),
-  mtd_to: date('Today.'),
-  lm_from: date('First day of last month.'),
-  lm_to: date('Same day-of-month last month as today.'),
 };
 
 export const GRAN_PARAM: ParamSpec = {

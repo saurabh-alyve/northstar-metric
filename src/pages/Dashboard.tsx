@@ -13,7 +13,7 @@ import type { Option } from '../components/MultiSelect';
 import { GREY, PALETTE, type DashboardConfig } from '../config/dashboards';
 import {
   activeByMonth, activeCount, alignTrend, autoGran, dowAverages, effectiveGran, heatRows, monthTotals,
-  parseDim, parseMonthly, pick, ranked, sumWin, takeaways, topWithOthers, type Gran,
+  parseDim, parseMonthly, pick, sumWin, takeaways, topWithOthers, type Gran,
 } from '../analysis';
 import { daysBetween, fmtDate, fyStart, monthsBetween, today } from '../dates';
 import { fmt, inr, n, num, type Measure } from '../format';
@@ -36,7 +36,7 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
 
   const days = daysBetween(range.from, range.to);
   const gran = effectiveGran(granChoice ?? autoGran(days), days);
-  const w = useMemo(() => windowsFor(range, asOf, compare), [range, asOf, compare]);
+  const w = useMemo(() => windowsFor(range, compare), [range, compare]);
   const year = useMemo(() => trailingYear(asOf), [asOf]);
   const cmpRange: Range = { from: w.cmp_from, to: w.cmp_to };
   const cmp = compareOf(compare);
@@ -117,11 +117,10 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
     ...(split.rest.length ? [{ name: `All other (${split.rest.length} ${config.dim.plural})`, value: split.restValue, share: totalMeasure ? split.restValue / totalMeasure : 0, color: GREY, plain: true }] : []),
   ];
 
-  const paired = ranked(dim.filter((r) => r.mtd.g > 0 || r.lmtd.g > 0 || r.mtd.o > 0 || r.lmtd.o > 0), 'mtd', measure)
-    .concat(dim.filter((r) => pick(r.mtd, measure) <= 0 && pick(r.lmtd, measure) > 0))
-    .sort((a, b) => pick(b.mtd, measure) + pick(b.lmtd, measure) - pick(a.mtd, measure) - pick(a.lmtd, measure))
+  const paired = dim.filter((r) => r.cur.g > 0 || r.cmp.g > 0 || r.cur.o > 0 || r.cmp.o > 0)
+    .sort((a, b) => pick(b.cur, measure) + pick(b.cmp, measure) - pick(a.cur, measure) - pick(a.cmp, measure))
     .slice(0, 10)
-    .map((r) => ({ name: r.name, now: pick(r.mtd, measure), before: pick(r.lmtd, measure) }));
+    .map((r) => ({ name: r.name, now: pick(r.cur, measure), before: pick(r.cmp, measure) }));
 
   const monthRows = useMemo(() => parseMonthly(monthly.rows ?? []), [monthly.rows]);
   const months = monthsBetween(year.scan_from, year.scan_to);
@@ -183,8 +182,8 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
         <Card title="Month by month" tip="Total for each of the last twelve months. The latest month is still in progress." note="The last, lighter bar is the current month so far">
           <div className="chart tall">{monthly.rows ? <MonthBars data={monthTotals(monthRows, year.scan_from, year.scan_to, measure)} measure={measure} /> : <Skeleton height={300} failed={errors.length > 0} />}</div>
         </Card>
-        <Card title="This month vs same days last month" tip="Compares this month so far with the same number of days last month, for the biggest rows. It is not affected by the date range or Compare with." note={`A fair like-for-like comparison, by ${config.dim.singular}`}>
-          <div className="chart tall">{ready ? <PairedBars rows={paired} measure={measure} nowLabel="This month so far" beforeLabel="Same days last month" /> : <Skeleton height={300} failed={errors.length > 0} />}</div>
+        <Card title={`Selected period vs same dates ${cmp.phrase}`} tip="Compares the selected date range with the same dates a day, week, month or year earlier, as chosen in Compare with, for the biggest rows." note={`A fair like-for-like comparison, by ${config.dim.singular}`}>
+          <div className="chart tall">{ready ? <PairedBars rows={paired} measure={measure} nowLabel="Selected period" beforeLabel={`Same dates ${cmp.phrase}`} /> : <Skeleton height={300} failed={errors.length > 0} />}</div>
         </Card>
       </div>
 
@@ -228,7 +227,7 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
         </div>
       )}
 
-      <Card title={`${noun} summary`} tip={`One row per ${config.dim.singular} for the selected period, set against the same dates ${cmp.phrase}. The last three columns always compare this month so far with the same days last month.`} note="Click a column name to sort">
+      <Card title={`${noun} summary`} tip={`One row per ${config.dim.singular} for the selected period, set against the same dates ${cmp.phrase}.`} note="Click a column name to sort">
         {ready ? <SummaryTable rows={dim} nameLabel={noun} moneyLabel={config.words.money} countLabel={config.words.count} ticketLabel={config.words.ticket} compare={cmp} colorOf={colorOf} /> : <Skeleton height={260} failed={errors.length > 0} />}
       </Card>
 

@@ -63,7 +63,7 @@ export function MonthBars({ data, measure }: { data: { month: string; value: num
   );
 }
 
-/** This month so far against an earlier period, one pair per row. */
+/** The selected period against the comparison period, one pair per row. */
 export function PairedBars({ rows, measure, nowLabel, beforeLabel }: {
   rows: { name: string; now: number; before: number }[]; measure: Measure; nowLabel: string; beforeLabel: string;
 }) {

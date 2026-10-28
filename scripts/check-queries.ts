@@ -32,7 +32,7 @@ const SCENARIOS = [
   { name: 'legacy', range: { from: '2024-01-01', to: '2024-12-31' } },
 ];
 const bagFor = (range: { from: string; to: string }) => {
-  const w = windowsFor(range, asOf);
+  const w = windowsFor(range);
   return { ...w, ...scanAll(w), gran: 'week', order_by: 'gwp', categories: [], communities: [], products: [], channels: [] };
 };
 /* These queries take only a scan window, not the four-window bag. */
@@ -42,8 +42,8 @@ const windowFor = (key: string, range: { from: string; to: string }) => {
 };
 
 const EXPECT: Record<string, string[]> = {
-  by_category: ['name', 'cur_orders', 'cur_gwp', 'cmp_orders', 'cmp_gwp', 'mtd_orders', 'mtd_gwp', 'lmtd_orders', 'lmtd_gwp'],
-  by_channel: ['name', 'cur_orders', 'cur_gwp', 'cmp_orders', 'cmp_gwp', 'mtd_orders', 'mtd_gwp', 'lmtd_orders', 'lmtd_gwp'],
+  by_category: ['name', 'cur_orders', 'cur_gwp', 'cmp_orders', 'cmp_gwp'],
+  by_channel: ['name', 'cur_orders', 'cur_gwp', 'cmp_orders', 'cmp_gwp'],
   trend: ['bucket', 'orders', 'gwp'],
   monthly: ['month', 'name', 'orders', 'gwp'],
   dow: ['dow', 'orders', 'gwp'],

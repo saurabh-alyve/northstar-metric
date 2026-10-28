@@ -6,17 +6,17 @@ import { inr, n, pct, type Measure } from './format';
 import type { Row } from './types';
 
 export interface Win { o: number; g: number }
-export type WindowName = 'cur' | 'cmp' | 'mtd' | 'lmtd';
+export type WindowName = 'cur' | 'cmp';
 
-/** One row of the dimension query: a category or channel across four windows. */
-export interface DimRow { name: string; cur: Win; cmp: Win; mtd: Win; lmtd: Win }
+/** One row of the dimension query: a category or channel across two windows. */
+export interface DimRow { name: string; cur: Win; cmp: Win }
 
 const win = (r: Row, p: WindowName): Win => ({ o: n(r[`${p}_orders`]), g: n(r[`${p}_gwp`]) });
 
 export const parseDim = (rows: Row[]): DimRow[] =>
   rows.map((r) => ({
     name: String(r.name ?? ''),
-    cur: win(r, 'cur'), cmp: win(r, 'cmp'), mtd: win(r, 'mtd'), lmtd: win(r, 'lmtd'),
+    cur: win(r, 'cur'), cmp: win(r, 'cmp'),
   }));
 
 export const sumWin = (rows: DimRow[], p: WindowName): Win =>
@@ -205,23 +205,14 @@ export function takeaways(rows: DimRow[], w: TakeawayWords): Takeaway[] {
     out.push({ tone: 'neutral', text: 'No sales for this selection.' });
   }
 
-  const moves = rows.map((r) => ({ name: r.name, d: r.mtd.g - r.lmtd.g })).sort((a, b) => b.d - a.d);
+  const moves = rows.map((r) => ({ name: r.name, d: r.cur.g - r.cmp.g })).sort((a, b) => b.d - a.d);
   const up = moves[0];
   const down = moves[moves.length - 1];
   if (up && up.d > 0) {
-    out.push({ tone: 'good', text: `**${up.name}** is the fastest grower this month: up ${inr(up.d)} on the same days last month.` });
+    out.push({ tone: 'good', text: `**${up.name}** is the fastest grower: up ${inr(up.d)} on the same dates ${w.compare}.` });
   }
   if (down && down.d < 0) {
-    out.push({ tone: 'bad', text: `**${down.name}** needs attention: down ${inr(Math.abs(down.d))} on the same days last month.` });
-  }
-  const mtd = sumWin(rows, 'mtd').g;
-  const lmtd = sumWin(rows, 'lmtd').g;
-  const change = pct(mtd, lmtd);
-  if (change !== null) {
-    out.push({
-      tone: change >= 0 ? 'good' : 'bad',
-      text: `Overall, this month so far is ${change >= 0 ? 'up' : 'down'} **${Math.abs(change).toFixed(1)}%** on the same days last month (${inr(mtd)} vs ${inr(lmtd)}).`,
-    });
+    out.push({ tone: 'bad', text: `**${down.name}** needs attention: down ${inr(Math.abs(down.d))} on the same dates ${w.compare}.` });
   }
   const selected = sumWin(rows, 'cur').g;
   const before = sumWin(rows, 'cmp').g;

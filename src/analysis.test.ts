@@ -6,15 +6,15 @@ import {
 import { addDays, weekday } from './dates';
 import type { Row } from './types';
 
-const dimRow = (name: string, c: [number, number], p: [number, number], m: [number, number], l: [number, number]): Row => ({
-  name, cur_orders: c[0], cur_gwp: c[1], cmp_orders: p[0], cmp_gwp: p[1], mtd_orders: m[0], mtd_gwp: m[1], lmtd_orders: l[0], lmtd_gwp: l[1],
+const dimRow = (name: string, c: [number, number], p: [number, number]): Row => ({
+  name, cur_orders: c[0], cur_gwp: c[1], cmp_orders: p[0], cmp_gwp: p[1],
 });
 
 const rows = parseDim([
-  dimRow('A', [10, 1000], [8, 800], [5, 500], [4, 600]),
-  dimRow('B', [30, 600], [20, 300], [9, 90], [3, 30]),
-  dimRow('C', [0, 0], [2, 20], [0, 0], [1, 10]),
-  dimRow('D', [2, 400], [0, 0], [1, 100], [0, 0]),
+  dimRow('A', [10, 1000], [8, 800]),
+  dimRow('B', [30, 600], [20, 300]),
+  dimRow('C', [0, 0], [2, 20]),
+  dimRow('D', [2, 400], [0, 0]),
 ]);
 const words = { noun: 'channel', money: 'premium', unit: 'policy', concentration: true, minForTicket: 5, compare: 'a month earlier' };
 
@@ -54,14 +54,14 @@ describe('takeaways', () => {
     expect(text).not.toContain('**D** at about');
   });
 
-  it('finds the fastest grower and the biggest decline this month', () => {
-    expect(text).toContain('**D** is the fastest grower this month: up ₹100');
-    expect(text).toContain('**A** needs attention: down');
+  it('finds the fastest grower and the biggest decline against the comparison period', () => {
+    expect(text).toContain('**D** is the fastest grower: up ₹400 on the same dates a month earlier.');
+    expect(text).toContain('**C** needs attention: down ₹20 on the same dates a month earlier.');
   });
 
-  it('summarises the month overall, tone following the direction', () => {
-    const overall = lines.find((l) => l.text.startsWith('Overall, this month so far'));
-    expect(overall?.text).toContain('Overall, this month so far is up');
+  it('summarises the selected period overall, tone following the direction', () => {
+    const overall = lines.find((l) => l.text.startsWith('Against the same dates'));
+    expect(overall?.text).toContain('the selected period is up **78.6%**');
     expect(overall?.tone).toBe('good');
   });
 
@@ -86,7 +86,7 @@ describe('comparison takeaway', () => {
   });
 
   it('says nothing when there was no business in the comparison period', () => {
-    const none = parseDim([dimRow('A', [10, 1000], [0, 0], [5, 500], [4, 600])]);
+    const none = parseDim([dimRow('A', [10, 1000], [0, 0])]);
     expect(takeaways(none, words).map((l) => l.text).join('\n')).not.toContain('Against the same dates');
   });
 });

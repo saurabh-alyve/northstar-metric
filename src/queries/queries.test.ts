@@ -14,9 +14,7 @@ const rule = {
 
 const SAMPLE: Record<string, unknown> = {
   scan_from: '2026-01-01', scan_to: '2026-03-31', from: '2026-02-01', to: '2026-03-31',
-  cmp_from: '2025-12-01', cmp_to: '2026-01-31', mtd_from: '2026-03-01', mtd_to: '2026-03-31',
-  lm_from: '2026-02-01', lm_to: '2026-02-28',
-};
+  cmp_from: '2025-12-01', cmp_to: '2026-01-31', };
 
 describe.each(Object.entries(CATALOG))('%s', (key, def) => {
   const used = placeholdersIn(def.sql);
