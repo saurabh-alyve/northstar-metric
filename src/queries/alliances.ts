@@ -34,14 +34,12 @@ const windowed = (prefix: string, a: string, b: string) =>
 
 export const ALLIANCE_QUERIES: Record<string, QueryDef> = {
   northstar_alliances_by_channel: {
-    description: 'Alliance policies (orders) and premium (gwp) per channel over six windows at once: selected period, the period before it, this month so far, the same days last month, and the selected period and this month so far a year earlier. KPIs, the channel ranking, the month comparison, the volume-vs-ticket map, the summary table and the takeaways all derive from it.',
+    description: 'Alliance policies (orders) and premium (gwp) per channel over four windows at once: the selected period, the comparison period (the same dates a day, week, month or year earlier), this month so far, and the same days last month. KPIs, the channel ranking, the month comparison, the volume-vs-ticket map, the summary table and the takeaways all derive from it.',
     sql: `SELECT v.channel AS name,
        ${windowed('cur', 'from', 'to')},
-       ${windowed('prev', 'prev_from', 'prev_to')},
+       ${windowed('cmp', 'cmp_from', 'cmp_to')},
        ${windowed('mtd', 'mtd_from', 'mtd_to')},
-       ${windowed('lmtd', 'lm_from', 'lm_to')},
-       ${windowed('ly', 'ly_from', 'ly_to')},
-       ${windowed('lymtd', 'lymtd_from', 'lymtd_to')}
+       ${windowed('lmtd', 'lm_from', 'lm_to')}
 FROM ${BASE}
 WHERE ${where}
 GROUP BY name
@@ -51,7 +49,7 @@ LIMIT 1000`,
   },
 
   northstar_alliances_trend: {
-    description: 'Alliance policies and premium over time, bucketed by day, week (Monday start) or month. Called once for the selected period and once for the period before it.',
+    description: 'Alliance policies and premium over time, bucketed by day, week (Monday start) or month. Called once for the selected period and once for the comparison period.',
     sql: `SELECT multiIf({gran:String} = 'day', toString(v.purchase_date),
                {gran:String} = 'week', toString(toStartOfWeek(v.purchase_date, 1)),
                toString(toStartOfMonth(v.purchase_date))) AS bucket,

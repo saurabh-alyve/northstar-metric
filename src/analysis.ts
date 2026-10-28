@@ -6,17 +6,17 @@ import { inr, n, pct, type Measure } from './format';
 import type { Row } from './types';
 
 export interface Win { o: number; g: number }
-export type WindowName = 'cur' | 'prev' | 'mtd' | 'lmtd' | 'ly' | 'lymtd';
+export type WindowName = 'cur' | 'cmp' | 'mtd' | 'lmtd';
 
-/** One row of the dimension query: a category or channel across six windows. */
-export interface DimRow { name: string; cur: Win; prev: Win; mtd: Win; lmtd: Win; ly: Win; lymtd: Win }
+/** One row of the dimension query: a category or channel across four windows. */
+export interface DimRow { name: string; cur: Win; cmp: Win; mtd: Win; lmtd: Win }
 
 const win = (r: Row, p: WindowName): Win => ({ o: n(r[`${p}_orders`]), g: n(r[`${p}_gwp`]) });
 
 export const parseDim = (rows: Row[]): DimRow[] =>
   rows.map((r) => ({
     name: String(r.name ?? ''),
-    cur: win(r, 'cur'), prev: win(r, 'prev'), mtd: win(r, 'mtd'), lmtd: win(r, 'lmtd'), ly: win(r, 'ly'), lymtd: win(r, 'lymtd'),
+    cur: win(r, 'cur'), cmp: win(r, 'cmp'), mtd: win(r, 'mtd'), lmtd: win(r, 'lmtd'),
   }));
 
 export const sumWin = (rows: DimRow[], p: WindowName): Win =>
@@ -55,21 +55,21 @@ export function bucketKeys(from: string, to: string, gran: Gran): string[] {
   return keys;
 }
 
-export interface TrendPoint { key: string; cur: number; prev: number | null }
+export interface TrendPoint { key: string; cur: number; cmp: number | null }
 
-/** The selected period against the one before it, aligned bucket by bucket. */
+/** The selected period against the comparison period, aligned bucket by bucket. */
 export function alignTrend(
-  curRows: Row[], prevRows: Row[] | null, range: { from: string; to: string },
-  prevRange: { from: string; to: string }, gran: Gran, m: Measure,
+  curRows: Row[], cmpRows: Row[] | null, range: { from: string; to: string },
+  cmpRange: { from: string; to: string }, gran: Gran, m: Measure,
 ): TrendPoint[] {
   const col = m === 'money' ? 'gwp' : 'orders';
   const index = (rows: Row[]) => new Map(rows.map((r) => [String(r.bucket), n(r[col])]));
   const cur = index(curRows);
-  const prev = prevRows ? index(prevRows) : null;
-  const prevKeys = prev ? bucketKeys(prevRange.from, prevRange.to, gran) : [];
+  const other = cmpRows ? index(cmpRows) : null;
+  const cmpKeys = other ? bucketKeys(cmpRange.from, cmpRange.to, gran) : [];
   return bucketKeys(range.from, range.to, gran).map((key, i) => {
-    const pk = prevKeys[i];
-    return { key, cur: cur.get(key) ?? 0, prev: prev && pk ? (prev.get(pk) ?? 0) : null };
+    const ck = cmpKeys[i];
+    return { key, cur: cur.get(key) ?? 0, cmp: other && ck ? (other.get(ck) ?? 0) : null };
   });
 }
 
@@ -166,6 +166,8 @@ export interface TakeawayWords {
   concentration: boolean;
   /** Smallest volume that counts when naming the highest average ticket. */
   minForTicket: number;
+  /** The comparison step in words: "a month earlier". */
+  compare: string;
 }
 
 const plural = (unit: string): string => (unit.endsWith('y') ? `${unit.slice(0, -1)}ies` : `${unit}s`);
@@ -221,20 +223,13 @@ export function takeaways(rows: DimRow[], w: TakeawayWords): Takeaway[] {
       text: `Overall, this month so far is ${change >= 0 ? 'up' : 'down'} **${Math.abs(change).toFixed(1)}%** on the same days last month (${inr(mtd)} vs ${inr(lmtd)}).`,
     });
   }
-  const cur12 = sumWin(rows, 'cur').g;
-  const ly = sumWin(rows, 'ly').g;
-  const yoy = pct(cur12, ly);
-  if (yoy !== null) {
+  const selected = sumWin(rows, 'cur').g;
+  const before = sumWin(rows, 'cmp').g;
+  const against = pct(selected, before);
+  if (against !== null) {
     out.push({
-      tone: yoy >= 0 ? 'good' : 'bad',
-      text: `Year on year, the selected period is ${yoy >= 0 ? 'up' : 'down'} **${Math.abs(yoy).toFixed(1)}%** on the same dates last year (${inr(cur12)} vs ${inr(ly)}).`,
-    });
-  }
-  const mtdYoy = pct(mtd, sumWin(rows, 'lymtd').g);
-  if (mtdYoy !== null) {
-    out.push({
-      tone: mtdYoy >= 0 ? 'good' : 'bad',
-      text: `This month so far is ${mtdYoy >= 0 ? 'up' : 'down'} **${Math.abs(mtdYoy).toFixed(1)}%** on the same days last year (${inr(mtd)} vs ${inr(sumWin(rows, 'lymtd').g)}).`,
+      tone: against >= 0 ? 'good' : 'bad',
+      text: `Against the same dates ${w.compare}, the selected period is ${against >= 0 ? 'up' : 'down'} **${Math.abs(against).toFixed(1)}%** (${inr(selected)} vs ${inr(before)}).`,
     });
   }
   return out;

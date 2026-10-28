@@ -8,7 +8,6 @@ import type { ActiveMonth, Gran, TrendPoint } from '../analysis';
 
 const ACC = '#7f8cf0';
 const ACC_LIGHT = '#cfd5fb';
-const LAST_YEAR = '#e1d3ef';
 const GRID = '#eef0f8';
 const TICK = { fill: '#7b8099', fontSize: 11.5 };
 const TIP_STYLE = { borderRadius: 10, border: 'none', background: '#2b2f4a', color: '#fff', fontSize: 12, padding: '8px 12px' };
@@ -24,8 +23,8 @@ const bucketLabel = (key: string, gran: Gran): string =>
 const monthName = (key: string): string => MONTHS[Number(key.slice(5, 7)) - 1] ?? key;
 
 export function TrendChart({ points, measure, gran, name, compareName }: { points: TrendPoint[]; measure: Measure; gran: Gran; name: string; compareName: string }) {
-  const rows = points.map((p) => ({ label: bucketLabel(p.key, gran), cur: p.cur, prev: p.prev }));
-  const hasPrev = points.some((p) => p.prev !== null);
+  const rows = points.map((p) => ({ label: bucketLabel(p.key, gran), cur: p.cur, cmp: p.cmp }));
+  const hasCmp = points.some((p) => p.cmp !== null);
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
@@ -40,16 +39,15 @@ export function TrendChart({ points, measure, gran, name, compareName }: { point
         <YAxis tick={TICK} tickLine={false} axisLine={false} width={64} tickFormatter={axis(measure)} />
         <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL} itemStyle={TIP_ITEM} formatter={(v) => fmt(Number(v), measure, 1)} />
         <Area type="monotone" dataKey="cur" name={name} stroke={ACC} strokeWidth={2.5} fill="url(#trendFill)" dot={rows.length <= 40} activeDot={{ r: 5 }} isAnimationActive={false} />
-        {hasPrev && <Line type="monotone" dataKey="prev" name={compareName} stroke="#c3c8dd" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />}
+        {hasCmp && <Line type="monotone" dataKey="cmp" name={compareName} stroke="#c3c8dd" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />}
       </ComposedChart>
     </ResponsiveContainer>
   );
 }
 
-/** One bar per month; the last (current, partial) month is drawn lighter. With
- *  `before` each month also shows the same month a year earlier beside it. */
-export function MonthBars({ data, measure, before }: { data: { month: string; value: number }[]; measure: Measure; before?: number[] }) {
-  const rows = data.map((d, i) => ({ label: monthName(d.month), value: d.value, before: before?.[i] ?? 0 }));
+/** One bar per month; the last (current, partial) month is drawn lighter. */
+export function MonthBars({ data, measure }: { data: { month: string; value: number }[]; measure: Measure }) {
+  const rows = data.map((d) => ({ label: monthName(d.month), value: d.value }));
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
@@ -57,9 +55,7 @@ export function MonthBars({ data, measure, before }: { data: { month: string; va
         <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={false} />
         <YAxis tick={TICK} tickLine={false} axisLine={false} width={64} tickFormatter={axis(measure)} />
         <Tooltip cursor={{ fill: 'rgba(127,140,240,.08)' }} contentStyle={TIP_STYLE} labelStyle={TIP_LABEL} itemStyle={TIP_ITEM} formatter={(v) => fmt(Number(v), measure)} />
-        {before && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />}
-        {before && <Bar dataKey="before" name="Same month last year" fill={LAST_YEAR} radius={[8, 8, 0, 0]} maxBarSize={28} isAnimationActive={false} />}
-        <Bar dataKey="value" name={before ? 'This year' : 'Total'} radius={[8, 8, 0, 0]} maxBarSize={before ? 28 : 46} isAnimationActive={false}>
+        <Bar dataKey="value" name="Total" radius={[8, 8, 0, 0]} maxBarSize={46} isAnimationActive={false}>
           {rows.map((_, i) => <Cell key={i} fill={i === rows.length - 1 ? ACC_LIGHT : ACC} />)}
         </Bar>
       </BarChart>

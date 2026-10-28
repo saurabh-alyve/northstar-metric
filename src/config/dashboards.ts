@@ -51,10 +51,10 @@ export interface DashboardConfig {
 export const PALETTE = ['#f3a5c3', '#a9b7f4', '#8fd3c7', '#f6d08a', '#c9aae9', '#a0d6a8', '#8ec6f0', '#f5b392', '#e7b6e0', '#b5c9a0'];
 export const GREY = '#c4cbd8';
 
-const D2C_CATEGORIES = ['Cult', 'Cult Pro+One Pass', 'KLI', 'AHC', 'Lenskart', 'Fitpass', 'Medicine', 'Alyve Store', 'At Home / At Centre', 'Wellness'];
+const D2C_CATEGORIES = ['Cult', 'Cult Pro+One Pass', 'Voluntary', 'KLI', 'AHC', 'Lenskart', 'Fitpass', 'Medicine', 'Alyve Store', 'At Home / At Centre', 'Wellness'];
 
 const D2C_COLORS: Record<string, string> = {
-  'Cult': '#f3a5c3', 'Cult Pro+One Pass': '#e8b4d8', 'KLI': '#a9b7f4', 'AHC': '#8fd3c7', 'Lenskart': '#f6d08a', 'Fitpass': '#c9aae9',
+  'Cult': '#f3a5c3', 'Cult Pro+One Pass': '#e8b4d8', 'Voluntary': '#b5c9a0', 'KLI': '#a9b7f4', 'AHC': '#8fd3c7', 'Lenskart': '#f6d08a', 'Fitpass': '#c9aae9',
   'Medicine': '#a0d6a8', 'Alyve Store': '#8ec6f0', 'At Home / At Centre': '#f5b392', 'Wellness': GREY,
 };
 

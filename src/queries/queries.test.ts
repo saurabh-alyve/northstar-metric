@@ -14,9 +14,8 @@ const rule = {
 
 const SAMPLE: Record<string, unknown> = {
   scan_from: '2026-01-01', scan_to: '2026-03-31', from: '2026-02-01', to: '2026-03-31',
-  prev_from: '2025-12-01', prev_to: '2026-01-31', mtd_from: '2026-03-01', mtd_to: '2026-03-31',
+  cmp_from: '2025-12-01', cmp_to: '2026-01-31', mtd_from: '2026-03-01', mtd_to: '2026-03-31',
   lm_from: '2026-02-01', lm_to: '2026-02-28',
-  ly_from: '2025-02-01', ly_to: '2025-03-31', lymtd_from: '2025-03-01', lymtd_to: '2025-03-31',
 };
 
 describe.each(Object.entries(CATALOG))('%s', (key, def) => {
@@ -57,6 +56,11 @@ describe('D2C category mapping', () => {
     expect(sql).toContain("WHEN p.product_name IN ('CultPass Elite') THEN 'Cult'");
     expect(sql).toContain("WHEN p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro+One Pass'");
     expect(sql).not.toContain('cult_fit_custom_payment');
+  });
+
+  it('makes voluntary plans their own category, ahead of every other rule', () => {
+    const rules = sql.split('WHEN ');
+    expect(rules[1]).toContain("lower(p.product_name) LIKE '%voluntary%' OR lower(c.community_name) LIKE '%voluntary%' THEN 'Voluntary'");
   });
 });
 

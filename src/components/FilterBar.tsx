@@ -3,7 +3,7 @@ import { MultiSelect, type Option } from './MultiSelect';
 import { fmtDate } from '../dates';
 import { PRESETS, type PresetId } from '../presets';
 import type { Measure } from '../format';
-import type { Range } from '../windows';
+import { COMPARES, compareOf, type CompareId, type Range } from '../windows';
 
 
 export interface FilterField {
@@ -17,9 +17,10 @@ const plural = (word: string): string => {
 
 /** The strip at the top of every dashboard. Dates are free: any start and end the
  *  user picks, with no limit from what the warehouse happens to hold. */
-export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure, moneyLabel, countLabel, fields, onField, onReset }: {
+export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure, compare, onCompare, moneyLabel, countLabel, fields, onField, onReset }: {
   range: Range; preset: PresetId | null; onPreset: (p: PresetId) => void; onRange: (r: Range) => void;
-  measure: Measure; onMeasure: (m: Measure) => void; moneyLabel: string; countLabel: string;
+  measure: Measure; onMeasure: (m: Measure) => void; compare: CompareId; onCompare: (c: CompareId) => void;
+  moneyLabel: string; countLabel: string;
   fields: FilterField[]; onField: (id: string, next: string[]) => void; onReset: () => void;
 }) {
   return (
@@ -41,6 +42,10 @@ export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure
           <label>Show</label>
           <Seg value={measure} options={[{ id: 'money', label: moneyLabel }, { id: 'count', label: countLabel }]} onChange={onMeasure} label="Measure" />
         </div>
+        <div className="fg">
+          <label>Compare with</label>
+          <Seg value={compare} options={COMPARES.map((c) => ({ id: c.id, label: c.short }))} onChange={onCompare} label="Compare with" />
+        </div>
         <div className="break" />
         {fields.map((f) => (
           <div className="fg" key={f.id}>
@@ -51,7 +56,7 @@ export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure
         <button type="button" className="reset" onClick={onReset}>Reset filters</button>
       </div>
       <div className="active-line">
-        Showing <b>{fmtDate(range.from)} – {fmtDate(range.to)}</b>
+        Showing <b>{fmtDate(range.from)} – {fmtDate(range.to)}</b> · {compareOf(compare).name.toLowerCase()}
         {fields.map((f) => ` · ${f.selected.length ? `${f.selected.length} ${f.selected.length > 1 ? plural(f.label) : f.label.toLowerCase()}` : `all ${plural(f.label)}`}`).join('')}
       </div>
     </div>

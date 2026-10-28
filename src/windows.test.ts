@@ -1,23 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { scanAll, windowsFor, yearAgo } from './windows';
+import { COMPARES, compareOf, scanAll, shiftRange, windowsFor } from './windows';
 
-describe('year-on-year windows', () => {
-  it('moves the selected period back one calendar year', () => {
-    expect(yearAgo({ from: '2026-04-01', to: '2026-10-28' })).toEqual({ from: '2025-04-01', to: '2025-10-28' });
+describe('comparison periods', () => {
+  const range = { from: '2026-10-01', to: '2026-10-28' };
+
+  it('moves the selected dates back by the chosen step', () => {
+    expect(shiftRange(range, 'dod')).toEqual({ from: '2026-09-30', to: '2026-10-27' });
+    expect(shiftRange(range, 'wow')).toEqual({ from: '2026-09-24', to: '2026-10-21' });
+    expect(shiftRange(range, 'mom')).toEqual({ from: '2026-09-01', to: '2026-09-28' });
+    expect(shiftRange(range, 'yoy')).toEqual({ from: '2025-10-01', to: '2025-10-28' });
   });
 
-  it('clamps 29 February to 28 February in the year before a leap year', () => {
-    expect(yearAgo({ from: '2024-02-29', to: '2024-03-10' })).toEqual({ from: '2023-02-28', to: '2023-03-10' });
+  it('clamps a month end to the shorter month, and 29 February to 28 February', () => {
+    expect(shiftRange({ from: '2026-10-01', to: '2026-10-31' }, 'mom')).toEqual({ from: '2026-09-01', to: '2026-09-30' });
+    expect(shiftRange({ from: '2024-02-29', to: '2024-03-10' }, 'yoy')).toEqual({ from: '2023-02-28', to: '2023-03-10' });
   });
 
-  it('adds the year-ago selection and the year-ago month so far', () => {
-    const w = windowsFor({ from: '2026-04-01', to: '2026-10-28' }, '2026-10-28');
-    expect([w.ly_from, w.ly_to]).toEqual(['2025-04-01', '2025-10-28']);
-    expect([w.lymtd_from, w.lymtd_to]).toEqual(['2025-10-01', '2025-10-28']);
+  it('feeds the chosen comparison into the windows, month over month by default', () => {
+    expect(windowsFor(range, '2026-10-28').cmp_from).toBe('2026-09-01');
+    const w = windowsFor(range, '2026-10-28', 'yoy');
+    expect([w.cmp_from, w.cmp_to]).toEqual(['2025-10-01', '2025-10-28']);
+    expect([w.lm_from, w.lm_to]).toEqual(['2026-09-01', '2026-09-28']);
   });
 
-  it('scans back far enough to reach the year-ago windows', () => {
-    const w = windowsFor({ from: '2026-10-01', to: '2026-10-28' }, '2026-10-28');
-    expect(scanAll(w)).toEqual({ scan_from: '2025-10-01', scan_to: '2026-10-28' });
+  it('scans back far enough to reach a year-ago comparison, and no further for a day', () => {
+    expect(scanAll(windowsFor(range, '2026-10-28', 'yoy')).scan_from).toBe('2025-10-01');
+    expect(scanAll(windowsFor(range, '2026-10-28', 'dod')).scan_from).toBe('2026-09-01');
+  });
+
+  it('offers exactly DoD, WoW, MoM and YoY', () => {
+    expect(COMPARES.map((c) => c.short)).toEqual(['DoD', 'WoW', 'MoM', 'YoY']);
+    expect(compareOf('wow').phrase).toBe('a week earlier');
   });
 });

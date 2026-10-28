@@ -35,9 +35,9 @@ describe('dates', () => {
 describe('windows', () => {
   const w = windowsFor({ from: '2026-04-01', to: '2026-04-30' }, '2026-10-23');
 
-  it('puts the previous period immediately before the selection, same length', () => {
-    expect(w.prev_to).toBe('2026-03-31');
-    expect(daysBetween(w.prev_from, w.prev_to)).toBe(30);
+  it('compares with the same dates a month earlier by default, same length', () => {
+    expect([w.cmp_from, w.cmp_to]).toEqual(['2026-03-01', '2026-03-30']);
+    expect(daysBetween(w.cmp_from, w.cmp_to)).toBe(30);
   });
 
   it('compares this month so far with the same days last month', () => {
@@ -47,13 +47,13 @@ describe('windows', () => {
     expect(w.lm_to).toBe('2026-09-23');
   });
 
-  it('scans the widest span the six windows need, back to the year-ago selection', () => {
-    expect(scanAll(w)).toEqual({ scan_from: '2025-04-01', scan_to: '2026-10-23' });
+  it('scans the widest span the four windows need', () => {
+    expect(scanAll(w)).toEqual({ scan_from: '2026-03-01', scan_to: '2026-10-23' });
   });
 
   it('accepts a range with no data anywhere near it', () => {
     const old = windowsFor({ from: '1999-01-01', to: '1999-12-31' }, '2026-10-23');
-    expect(old.prev_from).toBe('1998-01-01');
+    expect(old.cmp_from).toBe('1998-12-01');
     expect(scanAll(old).scan_to).toBe('2026-10-23');
   });
 

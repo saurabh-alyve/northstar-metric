@@ -42,8 +42,8 @@ const windowFor = (key: string, range: { from: string; to: string }) => {
 };
 
 const EXPECT: Record<string, string[]> = {
-  by_category: ['name', 'cur_orders', 'cur_gwp', 'prev_orders', 'prev_gwp', 'mtd_orders', 'mtd_gwp', 'lmtd_orders', 'lmtd_gwp', 'ly_orders', 'ly_gwp', 'lymtd_orders', 'lymtd_gwp'],
-  by_channel: ['name', 'cur_orders', 'cur_gwp', 'prev_orders', 'prev_gwp', 'mtd_orders', 'mtd_gwp', 'lmtd_orders', 'lmtd_gwp', 'ly_orders', 'ly_gwp', 'lymtd_orders', 'lymtd_gwp'],
+  by_category: ['name', 'cur_orders', 'cur_gwp', 'cmp_orders', 'cmp_gwp', 'mtd_orders', 'mtd_gwp', 'lmtd_orders', 'lmtd_gwp'],
+  by_channel: ['name', 'cur_orders', 'cur_gwp', 'cmp_orders', 'cmp_gwp', 'mtd_orders', 'mtd_gwp', 'lmtd_orders', 'lmtd_gwp'],
   trend: ['bucket', 'orders', 'gwp'],
   monthly: ['month', 'name', 'orders', 'gwp'],
   dow: ['dow', 'orders', 'gwp'],

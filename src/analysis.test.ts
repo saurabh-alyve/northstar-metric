@@ -6,9 +6,8 @@ import {
 import { addDays, weekday } from './dates';
 import type { Row } from './types';
 
-const dimRow = (name: string, c: [number, number], p: [number, number], m: [number, number], l: [number, number], y?: [number, number, number, number]): Row => ({
-  name, cur_orders: c[0], cur_gwp: c[1], prev_orders: p[0], prev_gwp: p[1], mtd_orders: m[0], mtd_gwp: m[1], lmtd_orders: l[0], lmtd_gwp: l[1],
-  ...(y ? { ly_orders: y[0], ly_gwp: y[1], lymtd_orders: y[2], lymtd_gwp: y[3] } : {}),
+const dimRow = (name: string, c: [number, number], p: [number, number], m: [number, number], l: [number, number]): Row => ({
+  name, cur_orders: c[0], cur_gwp: c[1], cmp_orders: p[0], cmp_gwp: p[1], mtd_orders: m[0], mtd_gwp: m[1], lmtd_orders: l[0], lmtd_gwp: l[1],
 });
 
 const rows = parseDim([
@@ -17,13 +16,13 @@ const rows = parseDim([
   dimRow('C', [0, 0], [2, 20], [0, 0], [1, 10]),
   dimRow('D', [2, 400], [0, 0], [1, 100], [0, 0]),
 ]);
-const words = { noun: 'channel', money: 'premium', unit: 'policy', concentration: true, minForTicket: 5 };
+const words = { noun: 'channel', money: 'premium', unit: 'policy', concentration: true, minForTicket: 5, compare: 'a month earlier' };
 
 describe('dimension rows', () => {
   it('coerces numeric strings, as ClickHouse sends 64-bit integers', () => {
-    const [r] = parseDim([{ name: 'X', cur_orders: '12', cur_gwp: '3.5', prev_orders: null }]);
+    const [r] = parseDim([{ name: 'X', cur_orders: '12', cur_gwp: '3.5', cmp_orders: null }]);
     expect(r?.cur).toEqual({ o: 12, g: 3.5 });
-    expect(r?.prev).toEqual({ o: 0, g: 0 });
+    expect(r?.cmp).toEqual({ o: 0, g: 0 });
   });
 
   it('sums a window and ranks only rows that sold something', () => {
@@ -75,25 +74,20 @@ describe('takeaways', () => {
   });
 });
 
-describe('year on year', () => {
-  const withLy = parseDim([
-    dimRow('A', [10, 1000], [0, 0], [5, 600], [0, 0], [8, 500, 4, 400]),
-    dimRow('B', [30, 600], [0, 0], [9, 90], [0, 0], [20, 700, 6, 300]),
-  ]);
-
-  it('reads the year-ago windows', () => {
-    expect(withLy[0]?.ly).toEqual({ o: 8, g: 500 });
-    expect(sumWin(withLy, 'lymtd')).toEqual({ o: 10, g: 700 });
+describe('comparison takeaway', () => {
+  it('measures the selected period against the comparison period', () => {
+    const text = takeaways(rows, words).map((l) => l.text).join('\n');
+    expect(text).toContain('Against the same dates a month earlier, the selected period is up **78.6%** (₹2.0K vs ₹1.1K).');
   });
 
-  it('reports the selected period and the month so far against a year earlier', () => {
-    const text = takeaways(withLy, words).map((l) => l.text).join('\n');
-    expect(text).toContain('Year on year, the selected period is up **33.3%** on the same dates last year');
-    expect(text).toContain('This month so far is down **1.4%** on the same days last year');
+  it('names the step it was asked to use', () => {
+    const text = takeaways(rows, { ...words, compare: 'a year earlier' }).map((l) => l.text).join('\n');
+    expect(text).toContain('Against the same dates a year earlier');
   });
 
-  it('says nothing about a year ago when there was no business then', () => {
-    expect(takeaways(rows, words).map((l) => l.text).join('\n')).not.toContain('last year');
+  it('says nothing when there was no business in the comparison period', () => {
+    const none = parseDim([dimRow('A', [10, 1000], [0, 0], [5, 500], [4, 600])]);
+    expect(takeaways(none, words).map((l) => l.text).join('\n')).not.toContain('Against the same dates');
   });
 });
 
@@ -110,20 +104,20 @@ describe('time series', () => {
     expect(bucketKeys('2026-09-15', '2026-11-03', 'month')).toEqual(['2026-09-01', '2026-10-01', '2026-11-01']);
   });
 
-  it('aligns the previous period bucket by bucket and zero-fills gaps', () => {
+  it('aligns the comparison period bucket by bucket and zero-fills gaps', () => {
     const cur: Row[] = [{ bucket: '2026-10-02', orders: 5, gwp: 50 }];
     const prev: Row[] = [{ bucket: '2026-09-30', orders: 2, gwp: 20 }];
     const pts = alignTrend(cur, prev, { from: '2026-10-01', to: '2026-10-03' }, { from: '2026-09-28', to: '2026-09-30' }, 'day', 'money');
     expect(pts).toEqual([
-      { key: '2026-10-01', cur: 0, prev: 0 },
-      { key: '2026-10-02', cur: 50, prev: 0 },
-      { key: '2026-10-03', cur: 0, prev: 20 },
+      { key: '2026-10-01', cur: 0, cmp: 0 },
+      { key: '2026-10-02', cur: 50, cmp: 0 },
+      { key: '2026-10-03', cur: 0, cmp: 20 },
     ]);
   });
 
-  it('reports no previous series at all when none was fetched', () => {
+  it('reports no comparison series at all when none was fetched', () => {
     const pts = alignTrend([], null, { from: '2026-10-01', to: '2026-10-02' }, { from: '2026-09-29', to: '2026-09-30' }, 'day', 'count');
-    expect(pts.every((p) => p.prev === null)).toBe(true);
+    expect(pts.every((p) => p.cmp === null)).toBe(true);
   });
 });
 

@@ -6,12 +6,16 @@
    created_at floor turned into the financial-year start of {scan_from} and the date window into
    {scan_from}/{scan_to}, so totals match the BI chart for the same dates. The community-attribute join filters its
    right side before joining; that is the same result as filtering in the ON
-   clause and much cheaper on the 70M-row attribute table. */
+   clause and much cheaper on the 70M-row attribute table. Voluntary plans, which
+   the shared query leaves in whatever category their product falls into (or in
+   Others), are their own category here: any order whose product or program name
+   contains "voluntary". */
 
 import type { ParamSpec, QueryDef } from './types';
 import { GRAN_PARAM, ORDER_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, fyFloor, inList, win } from './common';
 
 const CATEGORY = `CASE
+    WHEN lower(p.product_name) LIKE '%voluntary%' OR lower(c.community_name) LIKE '%voluntary%' THEN 'Voluntary'
     WHEN pa.attribute_value IN ('diagnostic1', 'diagnostic') THEN (CASE WHEN (lower(o.invoice_description) LIKE '%centre%' OR lower(o.invoice_description) LIKE '%home%') THEN 'At Home / At Centre' ELSE 'AHC' END)
     WHEN pa.attribute_value = 'medicine' THEN 'Medicine'
     WHEN pa.attribute_value IN ('ondc', 'store') THEN 'Alyve Store'
@@ -113,14 +117,12 @@ LIMIT 100`;
 
 export const D2C_QUERIES: Record<string, QueryDef> = {
   northstar_d2c_by_category: {
-    description: 'D2C orders and revenue per product category over six windows at once: selected period, the period before it, this month so far, the same days last month, and the selected period and this month so far a year earlier. KPIs, the category split, the month comparison, the summary table and the takeaways all derive from this one query.',
+    description: 'D2C orders and revenue per product category over four windows at once: the selected period, the comparison period (the same dates a day, week, month or year earlier), this month so far, and the same days last month. KPIs, the category split, the month comparison, the summary table and the takeaways all derive from this one query.',
     sql: `SELECT v.product_category AS name,
        ${windowed('cur', 'from', 'to')},
-       ${windowed('prev', 'prev_from', 'prev_to')},
+       ${windowed('cmp', 'cmp_from', 'cmp_to')},
        ${windowed('mtd', 'mtd_from', 'mtd_to')},
-       ${windowed('lmtd', 'lm_from', 'lm_to')},
-       ${windowed('ly', 'ly_from', 'ly_to')},
-       ${windowed('lymtd', 'lymtd_from', 'lymtd_to')}
+       ${windowed('lmtd', 'lm_from', 'lm_to')}
 FROM ${BASE}
 WHERE ${where(ALL)}
 GROUP BY name
@@ -129,7 +131,7 @@ ORDER BY cur_gwp DESC`,
   },
 
   northstar_d2c_trend: {
-    description: 'D2C orders and revenue over time, bucketed by day, week (Monday start) or month. Called once for the selected period and once for the period before it to draw the comparison line.',
+    description: 'D2C orders and revenue over time, bucketed by day, week (Monday start) or month. Called once for the selected period and once for the comparison period to draw the comparison line.',
     sql: `SELECT multiIf({gran:String} = 'day', toString(v.date),
                {gran:String} = 'week', toString(toStartOfWeek(v.date, 1)),
                toString(toStartOfMonth(v.date))) AS bucket,
