@@ -5,9 +5,9 @@ import { MONTHS } from '../dates';
 import { GREY } from '../config/dashboards';
 import type { DimRow, HeatRow, Takeaway } from '../analysis';
 
-export interface Kpi { label: string; value: string; tip: string; now: number; before: number }
+export interface Kpi { label: string; value: string; tip: string; now: number; before: number; yoy?: number }
 
-export function Kpis({ items, caption }: { items: Kpi[]; caption: string }) {
+export function Kpis({ items, caption, yoyCaption }: { items: Kpi[]; caption: string; yoyCaption: string }) {
   return (
     <section className="kpis">
       {items.map((k) => (
@@ -15,6 +15,7 @@ export function Kpis({ items, caption }: { items: Kpi[]; caption: string }) {
           <div className="kl" data-tip={k.tip}>{k.label}</div>
           <div className="kv">{k.value}</div>
           <Change now={k.now} before={k.before} caption={caption} />
+          {k.yoy !== undefined && <div className="yoy"><Change now={k.now} before={k.yoy} caption={yoyCaption} /></div>}
         </div>
       ))}
     </section>
@@ -89,19 +90,19 @@ export function HeatTable({ rows, months, measure, colorOf }: {
   );
 }
 
-type SortKey = 'name' | 'cur' | 'share' | 'orders' | 'ticket' | 'mtd' | 'lmtd' | 'change';
+type SortKey = 'name' | 'cur' | 'share' | 'orders' | 'ticket' | 'ly' | 'yoy' | 'mtd' | 'lmtd' | 'change';
 
-/** The per-row summary: the selected period, then this month against the same
- *  days last month. Top 15 by the sort, with the rest folded into one row. */
+/** The per-row summary: the selected period and the same dates last year, then
+ *  this month against the same days last month. Top 15 by the sort, with the rest folded into one row. */
 export function SummaryTable({ rows, nameLabel, moneyLabel, countLabel, ticketLabel, colorOf, limit = 15 }: {
   rows: DimRow[]; nameLabel: string; moneyLabel: string; countLabel: string; ticketLabel: string;
   colorOf: (name: string) => string; limit?: number;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'cur', dir: -1 });
   const total = rows.reduce((s, r) => s + r.cur.g, 0);
-  const view = rows.filter((r) => r.cur.o > 0 || r.cur.g > 0 || r.mtd.g > 0 || r.lmtd.g > 0).map((r) => ({
+  const view = rows.filter((r) => r.cur.o > 0 || r.cur.g > 0 || r.mtd.g > 0 || r.lmtd.g > 0 || r.ly.g > 0).map((r) => ({
     name: r.name, cur: r.cur.g, share: total ? r.cur.g / total : 0, orders: r.cur.o,
-    ticket: r.cur.o ? r.cur.g / r.cur.o : 0, mtd: r.mtd.g, lmtd: r.lmtd.g, change: pct(r.mtd.g, r.lmtd.g),
+    ticket: r.cur.o ? r.cur.g / r.cur.o : 0, ly: r.ly.g, yoy: pct(r.cur.g, r.ly.g), mtd: r.mtd.g, lmtd: r.lmtd.g, change: pct(r.mtd.g, r.lmtd.g),
   }));
   const valueOf = (r: (typeof view)[number], k: SortKey): number | string => (k === 'name' ? r.name : (r[k] ?? Number.NEGATIVE_INFINITY));
   view.sort((a, b) => {
@@ -111,16 +112,18 @@ export function SummaryTable({ rows, nameLabel, moneyLabel, countLabel, ticketLa
   });
   const shown = view.slice(0, limit);
   const rest = view.slice(limit);
-  const sum = (list: typeof view, k: 'cur' | 'orders' | 'mtd' | 'lmtd') => list.reduce((s, r) => s + r[k], 0);
+  const sum = (list: typeof view, k: 'cur' | 'orders' | 'ly' | 'mtd' | 'lmtd') => list.reduce((s, r) => s + r[k], 0);
   const folded = rest.length ? {
     name: `All other (${rest.length})`, cur: sum(rest, 'cur'), share: total ? sum(rest, 'cur') / total : 0, orders: sum(rest, 'orders'),
-    ticket: sum(rest, 'orders') ? sum(rest, 'cur') / sum(rest, 'orders') : 0, mtd: sum(rest, 'mtd'), lmtd: sum(rest, 'lmtd'),
+    ticket: sum(rest, 'orders') ? sum(rest, 'cur') / sum(rest, 'orders') : 0, ly: sum(rest, 'ly'), yoy: pct(sum(rest, 'cur'), sum(rest, 'ly')),
+    mtd: sum(rest, 'mtd'), lmtd: sum(rest, 'lmtd'),
     change: pct(sum(rest, 'mtd'), sum(rest, 'lmtd')),
   } : null;
   const tMtd = sum(view, 'mtd');
   const tLm = sum(view, 'lmtd');
   const tOrders = sum(view, 'orders');
   const tCur = sum(view, 'cur');
+  const tLy = sum(view, 'ly');
 
   const cols: { key: SortKey; label: string; tip?: string }[] = [
     { key: 'name', label: nameLabel },
@@ -128,6 +131,8 @@ export function SummaryTable({ rows, nameLabel, moneyLabel, countLabel, ticketLa
     { key: 'share', label: 'Share', tip: `This ${nameLabel.toLowerCase()}'s part of the total in the selected range.` },
     { key: 'orders', label: countLabel, tip: `${countLabel} in the selected range.` },
     { key: 'ticket', label: ticketLabel, tip: `${moneyLabel} divided by ${countLabel.toLowerCase()}, in the selected range.` },
+    { key: 'ly', label: 'Same dates last year', tip: 'The same calendar dates a year earlier. A like-for-like year-on-year comparison.' },
+    { key: 'yoy', label: 'YoY change', tip: 'How the selected range compares with the same dates a year earlier.' },
     { key: 'mtd', label: 'This month so far', tip: 'From the 1st of this month till today. Not affected by the date filter.' },
     { key: 'lmtd', label: 'Same days last month', tip: 'The same number of days last month. A fair comparison with this month so far.' },
     { key: 'change', label: 'Change', tip: 'How this month so far compares with the same days last month.' },
@@ -137,6 +142,7 @@ export function SummaryTable({ rows, nameLabel, moneyLabel, countLabel, ticketLa
       case 'name': return (<><span className="sw" style={{ background: other ? GREY : colorOf(r.name), marginRight: 8 }} /><span title={r.name}>{r.name.length > 34 ? `${r.name.slice(0, 33)}…` : r.name}</span></>);
       case 'share': return `${(r.share * 100).toFixed(1)}%`;
       case 'orders': return num(r.orders);
+      case 'yoy': return <Change now={r.cur} before={r.ly} />;
       case 'change': return <Change now={r.mtd} before={r.lmtd} />;
       default: return inr(r[key] ?? 0, key === 'ticket' ? 1 : 2);
     }
@@ -165,6 +171,7 @@ export function SummaryTable({ rows, nameLabel, moneyLabel, countLabel, ticketLa
           <tr>
             <td>Total ({view.length})</td>
             <td>{inr(tCur)}</td><td>100%</td><td>{num(tOrders)}</td><td>{tOrders ? inr(tCur / tOrders, 1) : '–'}</td>
+            <td>{inr(tLy)}</td><td><Change now={tCur} before={tLy} /></td>
             <td>{inr(tMtd)}</td><td>{inr(tLm)}</td><td><Change now={tMtd} before={tLm} /></td>
           </tr>
         </tfoot>

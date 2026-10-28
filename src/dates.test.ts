@@ -47,8 +47,8 @@ describe('windows', () => {
     expect(w.lm_to).toBe('2026-09-23');
   });
 
-  it('scans the widest span the four windows need', () => {
-    expect(scanAll(w)).toEqual({ scan_from: '2026-03-02', scan_to: '2026-10-23' });
+  it('scans the widest span the six windows need, back to the year-ago selection', () => {
+    expect(scanAll(w)).toEqual({ scan_from: '2025-04-01', scan_to: '2026-10-23' });
   });
 
   it('accepts a range with no data anywhere near it', () => {

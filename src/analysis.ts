@@ -6,17 +6,17 @@ import { inr, n, pct, type Measure } from './format';
 import type { Row } from './types';
 
 export interface Win { o: number; g: number }
-export type WindowName = 'cur' | 'prev' | 'mtd' | 'lmtd';
+export type WindowName = 'cur' | 'prev' | 'mtd' | 'lmtd' | 'ly' | 'lymtd';
 
-/** One row of the dimension query: a category or channel across four windows. */
-export interface DimRow { name: string; cur: Win; prev: Win; mtd: Win; lmtd: Win }
+/** One row of the dimension query: a category or channel across six windows. */
+export interface DimRow { name: string; cur: Win; prev: Win; mtd: Win; lmtd: Win; ly: Win; lymtd: Win }
 
 const win = (r: Row, p: WindowName): Win => ({ o: n(r[`${p}_orders`]), g: n(r[`${p}_gwp`]) });
 
 export const parseDim = (rows: Row[]): DimRow[] =>
   rows.map((r) => ({
     name: String(r.name ?? ''),
-    cur: win(r, 'cur'), prev: win(r, 'prev'), mtd: win(r, 'mtd'), lmtd: win(r, 'lmtd'),
+    cur: win(r, 'cur'), prev: win(r, 'prev'), mtd: win(r, 'mtd'), lmtd: win(r, 'lmtd'), ly: win(r, 'ly'), lymtd: win(r, 'lymtd'),
   }));
 
 export const sumWin = (rows: DimRow[], p: WindowName): Win =>
@@ -219,6 +219,22 @@ export function takeaways(rows: DimRow[], w: TakeawayWords): Takeaway[] {
     out.push({
       tone: change >= 0 ? 'good' : 'bad',
       text: `Overall, this month so far is ${change >= 0 ? 'up' : 'down'} **${Math.abs(change).toFixed(1)}%** on the same days last month (${inr(mtd)} vs ${inr(lmtd)}).`,
+    });
+  }
+  const cur12 = sumWin(rows, 'cur').g;
+  const ly = sumWin(rows, 'ly').g;
+  const yoy = pct(cur12, ly);
+  if (yoy !== null) {
+    out.push({
+      tone: yoy >= 0 ? 'good' : 'bad',
+      text: `Year on year, the selected period is ${yoy >= 0 ? 'up' : 'down'} **${Math.abs(yoy).toFixed(1)}%** on the same dates last year (${inr(cur12)} vs ${inr(ly)}).`,
+    });
+  }
+  const mtdYoy = pct(mtd, sumWin(rows, 'lymtd').g);
+  if (mtdYoy !== null) {
+    out.push({
+      tone: mtdYoy >= 0 ? 'good' : 'bad',
+      text: `This month so far is ${mtdYoy >= 0 ? 'up' : 'down'} **${Math.abs(mtdYoy).toFixed(1)}%** on the same days last year (${inr(mtd)} vs ${inr(sumWin(rows, 'lymtd').g)}).`,
     });
   }
   return out;

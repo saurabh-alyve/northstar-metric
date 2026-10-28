@@ -8,6 +8,7 @@ import type { ActiveMonth, Gran, TrendPoint } from '../analysis';
 
 const ACC = '#7f8cf0';
 const ACC_LIGHT = '#cfd5fb';
+const LAST_YEAR = '#e1d3ef';
 const GRID = '#eef0f8';
 const TICK = { fill: '#7b8099', fontSize: 11.5 };
 const TIP_STYLE = { borderRadius: 10, border: 'none', background: '#2b2f4a', color: '#fff', fontSize: 12, padding: '8px 12px' };
@@ -22,7 +23,7 @@ const bucketLabel = (key: string, gran: Gran): string =>
 
 const monthName = (key: string): string => MONTHS[Number(key.slice(5, 7)) - 1] ?? key;
 
-export function TrendChart({ points, measure, gran, name }: { points: TrendPoint[]; measure: Measure; gran: Gran; name: string }) {
+export function TrendChart({ points, measure, gran, name, compareName }: { points: TrendPoint[]; measure: Measure; gran: Gran; name: string; compareName: string }) {
   const rows = points.map((p) => ({ label: bucketLabel(p.key, gran), cur: p.cur, prev: p.prev }));
   const hasPrev = points.some((p) => p.prev !== null);
   return (
@@ -39,15 +40,16 @@ export function TrendChart({ points, measure, gran, name }: { points: TrendPoint
         <YAxis tick={TICK} tickLine={false} axisLine={false} width={64} tickFormatter={axis(measure)} />
         <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL} itemStyle={TIP_ITEM} formatter={(v) => fmt(Number(v), measure, 1)} />
         <Area type="monotone" dataKey="cur" name={name} stroke={ACC} strokeWidth={2.5} fill="url(#trendFill)" dot={rows.length <= 40} activeDot={{ r: 5 }} isAnimationActive={false} />
-        {hasPrev && <Line type="monotone" dataKey="prev" name="Previous period" stroke="#c3c8dd" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />}
+        {hasPrev && <Line type="monotone" dataKey="prev" name={compareName} stroke="#c3c8dd" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />}
       </ComposedChart>
     </ResponsiveContainer>
   );
 }
 
-/** One bar per month; the last (current, partial) month is drawn lighter. */
-export function MonthBars({ data, measure }: { data: { month: string; value: number }[]; measure: Measure }) {
-  const rows = data.map((d) => ({ label: monthName(d.month), value: d.value }));
+/** One bar per month; the last (current, partial) month is drawn lighter. With
+ *  `before` each month also shows the same month a year earlier beside it. */
+export function MonthBars({ data, measure, before }: { data: { month: string; value: number }[]; measure: Measure; before?: number[] }) {
+  const rows = data.map((d, i) => ({ label: monthName(d.month), value: d.value, before: before?.[i] ?? 0 }));
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
@@ -55,7 +57,9 @@ export function MonthBars({ data, measure }: { data: { month: string; value: num
         <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={false} />
         <YAxis tick={TICK} tickLine={false} axisLine={false} width={64} tickFormatter={axis(measure)} />
         <Tooltip cursor={{ fill: 'rgba(127,140,240,.08)' }} contentStyle={TIP_STYLE} labelStyle={TIP_LABEL} itemStyle={TIP_ITEM} formatter={(v) => fmt(Number(v), measure)} />
-        <Bar dataKey="value" name="Total" radius={[8, 8, 0, 0]} maxBarSize={46} isAnimationActive={false}>
+        {before && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />}
+        {before && <Bar dataKey="before" name="Same month last year" fill={LAST_YEAR} radius={[8, 8, 0, 0]} maxBarSize={28} isAnimationActive={false} />}
+        <Bar dataKey="value" name={before ? 'This year' : 'Total'} radius={[8, 8, 0, 0]} maxBarSize={before ? 28 : 46} isAnimationActive={false}>
           {rows.map((_, i) => <Cell key={i} fill={i === rows.length - 1 ? ACC_LIGHT : ACC} />)}
         </Bar>
       </BarChart>
@@ -63,8 +67,10 @@ export function MonthBars({ data, measure }: { data: { month: string; value: num
   );
 }
 
-/** This month so far against the same days last month, one pair per row. */
-export function PairedBars({ rows, measure }: { rows: { name: string; now: number; before: number }[]; measure: Measure }) {
+/** This month so far against an earlier period, one pair per row. */
+export function PairedBars({ rows, measure, nowLabel, beforeLabel }: {
+  rows: { name: string; now: number; before: number }[]; measure: Measure; nowLabel: string; beforeLabel: string;
+}) {
   const data = rows.map((r) => ({ ...r, label: r.name.length > 26 ? `${r.name.slice(0, 25)}…` : r.name }));
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -74,8 +80,8 @@ export function PairedBars({ rows, measure }: { rows: { name: string; now: numbe
         <YAxis type="category" dataKey="label" tick={{ ...TICK, fontSize: 11 }} tickLine={false} axisLine={false} width={150} interval={0} />
         <Tooltip cursor={{ fill: 'rgba(127,140,240,.08)' }} contentStyle={TIP_STYLE} labelStyle={TIP_LABEL} itemStyle={TIP_ITEM} formatter={(v) => fmt(Number(v), measure)} />
         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="now" name="This month so far" fill={ACC} radius={5} barSize={10} isAnimationActive={false} />
-        <Bar dataKey="before" name="Same days last month" fill={ACC_LIGHT} radius={5} barSize={10} isAnimationActive={false} />
+        <Bar dataKey="now" name={nowLabel} fill={ACC} radius={5} barSize={10} isAnimationActive={false} />
+        <Bar dataKey="before" name={beforeLabel} fill={ACC_LIGHT} radius={5} barSize={10} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );

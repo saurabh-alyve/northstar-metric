@@ -6,8 +6,9 @@ import {
 import { addDays, weekday } from './dates';
 import type { Row } from './types';
 
-const dimRow = (name: string, c: [number, number], p: [number, number], m: [number, number], l: [number, number]): Row => ({
+const dimRow = (name: string, c: [number, number], p: [number, number], m: [number, number], l: [number, number], y?: [number, number, number, number]): Row => ({
   name, cur_orders: c[0], cur_gwp: c[1], prev_orders: p[0], prev_gwp: p[1], mtd_orders: m[0], mtd_gwp: m[1], lmtd_orders: l[0], lmtd_gwp: l[1],
+  ...(y ? { ly_orders: y[0], ly_gwp: y[1], lymtd_orders: y[2], lymtd_gwp: y[3] } : {}),
 });
 
 const rows = parseDim([
@@ -60,7 +61,7 @@ describe('takeaways', () => {
   });
 
   it('summarises the month overall, tone following the direction', () => {
-    const overall = lines.at(-1);
+    const overall = lines.find((l) => l.text.startsWith('Overall, this month so far'));
     expect(overall?.text).toContain('Overall, this month so far is up');
     expect(overall?.tone).toBe('good');
   });
@@ -71,6 +72,28 @@ describe('takeaways', () => {
 
   it('leaves out the concentration line when the dashboard does not want it', () => {
     expect(takeaways(rows, { ...words, concentration: false }).map((l) => l.text).join()).not.toContain('top 3');
+  });
+});
+
+describe('year on year', () => {
+  const withLy = parseDim([
+    dimRow('A', [10, 1000], [0, 0], [5, 600], [0, 0], [8, 500, 4, 400]),
+    dimRow('B', [30, 600], [0, 0], [9, 90], [0, 0], [20, 700, 6, 300]),
+  ]);
+
+  it('reads the year-ago windows', () => {
+    expect(withLy[0]?.ly).toEqual({ o: 8, g: 500 });
+    expect(sumWin(withLy, 'lymtd')).toEqual({ o: 10, g: 700 });
+  });
+
+  it('reports the selected period and the month so far against a year earlier', () => {
+    const text = takeaways(withLy, words).map((l) => l.text).join('\n');
+    expect(text).toContain('Year on year, the selected period is up **33.3%** on the same dates last year');
+    expect(text).toContain('This month so far is down **1.4%** on the same days last year');
+  });
+
+  it('says nothing about a year ago when there was no business then', () => {
+    expect(takeaways(rows, words).map((l) => l.text).join('\n')).not.toContain('last year');
   });
 });
 
