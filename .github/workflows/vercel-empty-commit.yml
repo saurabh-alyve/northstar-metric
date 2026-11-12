@@ -1,0 +1,38 @@
+name: Trigger Vercel Build Commit
+
+on:
+  push:
+    branches:
+      - main
+      - preprod
+  workflow_dispatch:
+
+jobs:
+  trigger-vercel:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.DEPLOY_BOT_PAT }}
+
+      - name: Push empty commit
+        run: |
+          SUBJECT="$(git log -1 --pretty=%s)"
+
+          # ponytail: match the subject only — a squash-merge body lists the
+          # branch's own [vercel-trigger] commits and used to skip the whole job
+          case "$SUBJECT" in
+            *'[vercel-trigger]'*)
+              echo "already a trigger commit, nothing to do"
+              exit 0
+              ;;
+          esac
+
+          git config user.name "alyve-health"
+          git config user.email "tech.account@alyve.health"
+
+          git commit --allow-empty -m "chore:[$SUBJECT] trigger vercel build [vercel-trigger]"
+          git push origin HEAD:${{ github.ref_name }}
