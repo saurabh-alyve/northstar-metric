@@ -63,12 +63,15 @@ describe('D2C category mapping', () => {
 });
 
 describe('the catalogue', () => {
-  it('uses the nine alliance sources, with no hardcoded date floor', () => {
+  it('uses the ten alliance sources, with no hardcoded date floor', () => {
     const sql = CATALOG.northstar_alliances_by_channel?.sql ?? '';
-    for (const source of ['neo AS', 'id_old_structure AS', 'muthoot AS', 'neo_alyve_user AS', 'chola AS', 'lic_hfl AS', 'mribs AS', 'bajaj_electronics AS', 'vastu AS']) {
+    for (const source of ['neo AS', 'id_old_structure AS', 'muthoot AS', 'neo_alyve_user AS', 'chola AS', 'lic_hfl AS', 'mribs AS', 'bajaj_electronics AS', 'vastu AS', 'cfh AS']) {
       expect(sql).toContain(source);
     }
     expect(sql).not.toContain('2026-04-01');
+    expect(sql).toContain("DATE(po.created_at) AS purchase_date, p.price, 'Chola Finance'");
+    expect(sql).toContain("'BG CFH' AS channel");
+    expect(sql).toContain('greaterOrEquals(v.floor_date, if(toMonth(');
   });
 
   it('keeps the D2C order exclusions of the original query', () => {

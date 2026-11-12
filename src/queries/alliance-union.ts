@@ -1,4 +1,5 @@
-/* The nine-source alliance policy union, from the "Alliances" BI query.
+/* The ten-source alliance policy union, from the "Alliances" BI query (nine
+   sources plus BG CFH). Chola policies are dated by their creation date.
    Generated from the original SQL with every hardcoded 2026-04-01 floor replaced
    by the {scan_from}/{scan_to} window, so any date range can be asked for.
    Every source also reports `floor_date`: the column the original BI query applied
@@ -83,7 +84,7 @@ export const ALLIANCE_UNION = `(WITH neo AS
         AND DATE(po.created_at) BETWEEN {scan_from:Date} AND {scan_to:Date}
         AND po.type_id NOT IN (SELECT DISTINCT user_id FROM replicadb_user_community_maps WHERE community_id IN (62,814) ) ),
         chola AS
-     (SELECT po.id AS policy_id, DATE(po.start_date) AS purchase_date, p.price, 'Chola Finance' AS channel, DATE(po.created_at) AS floor_date
+     (SELECT po.id AS policy_id, DATE(po.created_at) AS purchase_date, p.price, 'Chola Finance' AS channel, DATE(po.created_at) AS floor_date
       FROM replicadb_plan_orders po final
       LEFT JOIN (SELECT plan_order_id, CAST(p.premium_without_gst AS Nullable(Float32)) AS price, row_number() OVER (PARTITION BY plan_order_id ORDER BY id DESC)rn
          FROM replicadb_premiums p final
@@ -108,7 +109,13 @@ export const ALLIANCE_UNION = `(WITH neo AS
       FROM replicadb_plan_orders AS po final
       LEFT JOIN (SELECT DISTINCT plan_instance_id, premium_without_gst FROM replicadb_premiums FINAL WHERE _ab_cdc_deleted_at IS NULL) p ON po.plan_instance_id = p.plan_instance_id
       WHERE po.status = '1' AND po._ab_cdc_deleted_at IS NULL AND po.plan_instance_id IN (3069,3070,3071)
-        AND DATE(po.created_at) BETWEEN {scan_from:Date} AND {scan_to:Date} )
+        AND DATE(po.created_at) BETWEEN {scan_from:Date} AND {scan_to:Date} ),
+        cfh AS
+     (SELECT toInt64OrNull(p.plan_order_id) AS policy_id, DATE(p.created_at) AS purchase_date, CAST(p.premium_without_gst AS Nullable(Float32)) AS price, 'BG CFH' AS channel, DATE(p.created_at) AS floor_date
+      FROM replicadb_premiums p FINAL
+      WHERE p.status = '1' AND p.plan_instance_id IN (3280,3281,3282,3283,3284)
+        AND p.premium_type = 'member_plan' AND p._ab_cdc_deleted_at IS NULL
+        AND DATE(p.created_at) BETWEEN {scan_from:Date} AND {scan_to:Date} )
    SELECT * FROM neo
    UNION ALL SELECT * FROM id_old_structure
    UNION ALL SELECT * FROM muthoot
@@ -117,4 +124,5 @@ export const ALLIANCE_UNION = `(WITH neo AS
    UNION ALL SELECT * FROM lic_hfl
    UNION ALL SELECT * FROM mribs
    UNION ALL SELECT * FROM bajaj_electronics
-   UNION ALL SELECT * FROM vastu)`;
+   UNION ALL SELECT * FROM vastu
+   UNION ALL SELECT * FROM cfh)`;

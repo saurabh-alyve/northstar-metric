@@ -1,13 +1,13 @@
 /* Alliances: policies sold through partner channels.
 
-   The base relation is the nine-source union in alliance-union.ts (Neo dealer
+   The base relation is the ten-source union in alliance-union.ts (Neo dealer
    proposals, ID Careflex / SSP, Muthoot, Alyve-user Neo, Chola, LIC HFL, MRIBS,
-   Bajaj Electronics, Vastu), narrowed to the scanned window. A policy is a row of
+   Bajaj Electronics, Vastu, BG CFH), narrowed to the scanned window. A policy is a row of
    that union; premium is its `price`. Channel names missing from the mapping show
    as "(unmapped)". */
 
 import type { ParamSpec, QueryDef } from './types';
-import { GRAN_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, inList, win } from './common';
+import { GRAN_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, fyFloor, inList, win } from './common';
 import { ALLIANCE_UNION } from './alliance-union';
 
 const BASE = `(SELECT u.purchase_date AS purchase_date,
@@ -16,18 +16,18 @@ const BASE = `(SELECT u.purchase_date AS purchase_date,
                  u.floor_date AS floor_date
           FROM ${ALLIANCE_UNION} AS u
           WHERE ${win('u.purchase_date', 'scan_from', 'scan_to')}
-            AND greaterOrEquals(u.floor_date, {scan_from:Date})) AS v`;
+            AND greaterOrEquals(u.floor_date, ${fyFloor('scan_from')})) AS v`;
 
 const filters: Record<string, ParamSpec> = { channels: filterParam('channels') };
 const where = inList('channels', 'v.channel');
 
 const money = (expr: string) => `round(toFloat64(${expr}), 2)`;
-/* A window reproduces the BI query's floor for its own start date: a policy
-   counts if it is dated inside the window and its floor_date is not before the
-   window's first day. The scan is widened to cover every window, so the floor
+/* A window reproduces the BI query's floor: a policy counts if it is dated inside
+   the window and its floor_date is not before 1 April of the financial year the
+   window starts in. The scan is widened to cover every window, so the floor
    has to be applied per window, not once. */
 const inWindow = (a: string, b: string) =>
-  `${win('v.purchase_date', a, b)} AND greaterOrEquals(v.floor_date, {${a}:Date})`;
+  `${win('v.purchase_date', a, b)} AND greaterOrEquals(v.floor_date, ${fyFloor(a)})`;
 const windowed = (prefix: string, a: string, b: string) =>
   `countIf(${inWindow(a, b)}) AS ${prefix}_orders,
        ${money(`sumIf(v.price, ${inWindow(a, b)})`)} AS ${prefix}_gwp`;
