@@ -115,8 +115,8 @@ queries to `src/queries`, an entry to `src/config/dashboards.ts`, and a page to
   KPIs, split, month comparison, table and takeaways at once. The backend caps results at
   1,000 rows, so every query aggregates in SQL.
 - **Old periods.** The queries were run against 2024 and 2019 windows as well as recent ones (`npm run check:queries` does both). Legacy policies without a price attribute exist there, so the price casts are NULL-safe.
-- **Totals match the BI queries.** For the same dates the D2C and Alliances queries return exactly the original BI queries' counts and sums, including the original `created_at` floor (1 April of the financial year), applied per comparison window. D2C is also reconciled against the shared Sales Performance query's category mapping, including the separate Cult Pro+One Pass category.
+- **Totals match the BI queries.** For the same dates the D2C and Alliances queries return exactly the original BI queries' counts and sums, including the original `created_at` floor (D2C: 1 April of the financial year, applied per comparison window; Alliances: only the ID source's 1 April 2026 floor, as in the BI query). D2C is also reconciled against the shared Sales Performance query's category mapping, including the separate Cult Pro+One Pass category.
 - **Cold warehouse.** The first query after a quiet spell can time out; the transport
   retries twice before showing an error.
 - Alliances' ten-source policy union (nine sources plus BG CFH; Chola is dated by creation date) (`src/queries/alliance-union.ts`) is the original
-  BI query with each hardcoded `2026-04-01` floor replaced by the requested window.
+  BI query with its commented-out date floors replaced by the requested window.
