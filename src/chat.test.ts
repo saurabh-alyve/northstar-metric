@@ -16,7 +16,7 @@ const dimRow = (name: string, cur: [number, number], cmp: [number, number]) => (
 });
 const BY_CATEGORY = [
   dimRow('Cult', [100, 1000], [80, 800]),
-  dimRow('Cult Pro+One Pass', [2, 20], [0, 0]),
+  dimRow('Cult Pro + OnePass', [2, 20], [0, 0]),
   dimRow('Voluntary', [40, 400], [60, 900]),
   dimRow('KLI', [10, 100], [10, 100]),
 ];
@@ -48,9 +48,9 @@ describe('reading the question', () => {
     expect(measureFrom('top categories', cfg, 'money')).toBe('money');
   });
 
-  it('names the longest matching category, so Cult Pro+One Pass is not read as Cult', () => {
-    const names = ['Cult', 'Cult Pro+One Pass', 'KLI'];
-    expect(entityIn('how is cult pro+one pass doing', names)).toBe('Cult Pro+One Pass');
+  it('names the longest matching category, so Cult Pro + OnePass is not read as Cult', () => {
+    const names = ['Cult', 'Cult Pro + OnePass', 'KLI'];
+    expect(entityIn('how is cult pro + onepass doing', names)).toBe('Cult Pro + OnePass');
     expect(entityIn('how is cult doing', names)).toBe('Cult');
     expect(entityIn('top categories', names)).toBeNull();
   });

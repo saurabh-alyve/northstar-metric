@@ -55,7 +55,7 @@ export function measureFrom(q: string, config: DashboardConfig, fallback: Measur
 }
 
 /** The category / channel a question names, if any: the longest name wins, so
- *  "Cult Pro+One Pass" is not read as "Cult". */
+ *  "Cult Pro + OnePass" is not read as "Cult". */
 export function entityIn(q: string, names: string[]): string | null {
   const hit = names
     .filter((n) => n.length >= 3 && q.includes(n.toLowerCase()))

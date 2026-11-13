@@ -1,73 +1,151 @@
 /* D2C: paid, invoiced customer orders by product category.
 
    One base relation backs every query so they all agree on what an order is. It
-   is the "Sales Performance" BI query: the same status / payment / internal-
-   community exclusions and the same category mapping, with the hardcoded
-   created_at floor turned into the financial-year start of {scan_from} and the date window into
-   {scan_from}/{scan_to}, so totals match the BI chart for the same dates. The community-attribute join filters its
-   right side before joining; that is the same result as filtering in the ON
-   clause and much cheaper on the 70M-row attribute table. Voluntary plans, which
-   the shared query leaves in whatever category their product falls into (or in
-   Others), are their own category here: any order whose product or program name
-   contains "voluntary". */
+   is the "Sales Performance" BI query: four sources unioned into one row per
+   order or policy (Bajaj HPR / MHCP policies, Voluntary Flex, Alumni Program and
+   the D2C product categories, with "Others" left out), each with the BI query's
+   own status / payment / internal-community exclusions. The BI query's date
+   arithmetic (today, this month, last month, YTD) is replaced by the
+   {scan_from}/{scan_to} window, so any date range can be asked for and the same
+   dates return the BI query's counts and sums. The BI query has no created_at floor.
+
+   The BI query carries no program or product, so each source also reports them
+   for the Program and Product filters: the program is the order's community, the
+   product the product name (the plan instance name for Bajaj policies). They are
+   looked up through de-duplicated lists (the program once, on the combined rows) and ride along as min(), so neither can
+   split or multiply a row the BI query counts once. The Bajaj attribute pivot only
+   reads the attributes of Bajaj orders and the Alumni item prices only those of
+   orders in the window; that is the same result, much cheaper. */
 
 import type { ParamSpec, QueryDef } from './types';
-import { GRAN_PARAM, ORDER_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, fyFloor, inList, win } from './common';
+import { GRAN_PARAM, ORDER_PARAM, SCAN_PARAMS, WINDOW_PARAMS, filterParam, inList, win } from './common';
+
+const BAJAJ_HPR = '656,671,933,934,935,936,937,1408,1406,1448,1373,1366,1360,655,1421';
+const BAJAJ_MHCP = '2162,2158,2174,2173,2161,2172,2160,2159,2175,2157,2176,2177,2149';
+
+/* Products the BI query treats as Alumni Program orders: kept out of D2C, and out of Voluntary Flex. */
+const ALUMNI_PRODUCTS = [2319, 2728, 3035, 6076, 6441, 7712, 2310, 2311, 5170, 5824, 2667, 3007, 3008, 3009, 3010, 7572, 5968,
+  1034, 1035, 1036, 1037, 1038, 1039, 1040, 1041, 1042, 1043, 1870, 1871, 1872, 1873, 1874, 1875, 1876, 1877, 1878, 1880,
+  4859, 4860, 4861, 4862, 4863, 4864, 4865, 4865, 4866, 4867, 4868, 9851, 2728,
+  ...Array.from({ length: 30 }, (_, i) => 1658 + i), 1655, 1656, 1657, ...Array.from({ length: 33 }, (_, i) => 3077 + i)].join(',');
+const VOLUNTARY_EXCLUDED = '2319,2728,3035,5170,5824,6076,6441,7712,9851';
+
+const INTERNAL = `SELECT user_id FROM replicadb_user_community_maps WHERE community_id IN (814, 62)`;
 
 const CATEGORY = `CASE
-    WHEN lower(p.product_name) LIKE '%voluntary%' OR lower(c.community_name) LIKE '%voluntary%' THEN 'Voluntary'
-    WHEN pa.attribute_value IN ('diagnostic1', 'diagnostic') THEN (CASE WHEN (lower(o.invoice_description) LIKE '%centre%' OR lower(o.invoice_description) LIKE '%home%') THEN 'At Home / At Centre' ELSE 'AHC' END)
-    WHEN pa.attribute_value = 'medicine' THEN 'Medicine'
-    WHEN pa.attribute_value IN ('ondc', 'store') THEN 'Alyve Store'
-    WHEN pa.attribute_value = 'medicine' OR p.product_name = 'Tata 1mg Pharmacy' THEN 'Medicine'
-    WHEN p.product_name IN ('CultPass Elite') THEN 'Cult'
-    WHEN p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro+One Pass'
-    WHEN p.product_name = 'Eye wear' THEN 'Lenskart'
-    WHEN p.product_name = 'Gym Pass' THEN 'Fitpass'
-    WHEN pa.attribute_value = 'wellness' AND p.product_name != 'Gym Pass' THEN 'Wellness'
-    WHEN p.product_name = 'Cult Fit (52 sessions)' OR o.invoice_description = 'Silver Health Wallet' THEN 'KLI'
-    ELSE 'Others'
-  END`;
+          WHEN pa.attribute_value IN ('diagnostic1', 'diagnostic') THEN (CASE WHEN (lower(o.invoice_description) LIKE '%centre%' OR lower(o.invoice_description) LIKE '%home%') THEN 'At Home / At Centre' ELSE 'AHC' END)
+          WHEN pa.attribute_value = 'medicine' THEN 'Medicine'
+          WHEN pa.attribute_value IN ('ondc', 'store') THEN 'Alyve Store'
+          WHEN pa.attribute_value = 'medicine' OR p.product_name = 'Tata 1mg Pharmacy' THEN 'Medicine'
+          WHEN pa.attribute_value = 'cult_fit_custom_payment' AND p.product_name IN ('CultPass Elite') THEN 'Cult'
+          WHEN pa.attribute_value = 'cult_fit_custom_payment' AND p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro + OnePass'
+          WHEN p.product_name = 'Eye wear' THEN 'Lenskart'
+          WHEN p.product_name = 'Gym Pass' THEN 'Fitpass'
+          WHEN pa.attribute_value = 'wellness' AND p.product_name != 'Gym Pass' THEN 'Wellness'
+          WHEN p.product_name = 'Cult Fit (52 sessions)' OR o.invoice_description = 'Silver Health Wallet' THEN 'KLI'
+          WHEN p.id IN (2525, 5120) THEN 'Lenskart'
+          WHEN p.id = 2672 THEN 'Finance Buddha'
+          ELSE 'Others'
+        END`;
 
-/* An order is one distinct combination of the original BI query's columns
-   (order, date, category, prices, amount, wallet cover, community). The product
-   name is not one of them, so it rides along as min(): the row count and every
-   total stay exactly the BI query's, while product filters and rankings still
-   have a product to work with. Putting product_name inside a DISTINCT instead
-   would split orders the BI query counts once. */
-const BASE = `(SELECT t.sale_order_id AS sale_order_id,
-                 t.date AS date,
-                 t.product_category AS product_category,
-                 t.actual_price AS actual_price,
-                 t.community_benefit_price AS community_benefit_price,
-                 t.amount AS amount,
-                 t.health_wallet_cover AS health_wallet_cover,
-                 t.community_name AS community_name,
-                 min(t.product_name) AS product_name,
-                 max(t.created_at) AS created_at
-          FROM (SELECT o.sale_order_id AS sale_order_id,
-                       o.date AS date,
-                       ${CATEGORY} AS product_category,
-                       coalesce(nullIf(p.product_name, ''), '-') AS product_name,
-                       o.actual_price AS actual_price,
-                       o.community_benefit_price AS community_benefit_price,
-                       o.amount AS amount,
-                       o.health_wallet_cover AS health_wallet_cover,
-                       coalesce(nullIf(c.community_name, ''), '-') AS community_name,
-                       o.created_at AS created_at
-                FROM replicadb_orders o
-                LEFT JOIN replicadb_products p ON o.product_id = p.id
-                LEFT JOIN replicadb_product_attributes pa ON o.product_id = pa.product_id AND pa.attribute_key = 'product_group'
-                LEFT JOIN (SELECT order_id, attribute_value FROM replicadb_order_attributes WHERE attribute_key = 'order_community_id') cm ON o.sale_order_id = cm.order_id
-                LEFT JOIN replicadb_communities c ON cm.attribute_value = CAST(c.id AS CHAR)
-                WHERE o.status = '1'
-                  AND o.customer_id NOT IN (SELECT user_id FROM replicadb_user_community_maps WHERE community_id IN (814, 62))
-                  AND o.payment_status = '1'
-                  AND o.invoice_id IS NOT NULL
-                  AND o.payment_id IS NOT NULL
-                  AND greaterOrEquals(o.created_at, ${fyFloor('scan_from')})
-                  AND ${win('o.date', 'scan_from', 'scan_to')}) AS t
-          GROUP BY t.sale_order_id, t.date, t.product_category, t.actual_price, t.community_benefit_price, t.amount, t.health_wallet_cover, t.community_name) AS v`;
+const WINDOW = (col: string) => win(col, 'scan_from', 'scan_to');
+
+const BASE = `(SELECT u.nop AS nop,
+                 u.date AS date,
+                 u.category AS product_category,
+                 u.revenue AS amount,
+                 u.community_name AS community_name,
+                 u.product_name AS product_name
+          FROM (WITH lu_product AS
+                  (SELECT id, any(product_name) AS product_name FROM replicadb_products WHERE _ab_cdc_deleted_at IS NULL GROUP BY id),
+                lu_community AS
+                  (SELECT cm.order_id AS order_id, any(c.community_name) AS community_name
+                   FROM (SELECT order_id, attribute_value FROM replicadb_order_attributes
+                         WHERE attribute_key = 'order_community_id'
+                           AND order_id IN (SELECT sale_order_id FROM replicadb_orders WHERE ${WINDOW('date')})) cm
+                   LEFT JOIN replicadb_communities c ON cm.attribute_value = CAST(c.id AS CHAR)
+                   GROUP BY cm.order_id),
+                bajaj_hpr_mhcp AS
+                  (SELECT toString(po.external_policy_number) AS nop,
+                          toDate32OrNull(policy_details.creation_date) AS date,
+                          CASE WHEN pi.id IN (${BAJAJ_HPR}) THEN 'BAJAJ HPR'
+                               WHEN pi.id IN (${BAJAJ_MHCP}) THEN 'BAJAJ MHCP' END AS category,
+                          toFloat64OrNull(policy_details.premium) AS revenue,
+                          toInt64(0) AS sale_order_id,
+                          min(coalesce(nullIf(pi.short_desc, ''), '-')) AS product_name
+                   FROM replicadb_plan_orders po FINAL
+                   LEFT JOIN replicadb_plan_instances pi FINAL ON po.plan_instance_id = pi.id
+                   LEFT JOIN (SELECT plan_order_id,
+                                     MAX(CASE WHEN attribute_key = 'order_creation_date_time' THEN attribute_value END) AS creation_date,
+                                     MAX(CASE WHEN attribute_key = 'premium_amount' THEN attribute_value END) AS premium
+                              FROM replicadb_plan_order_attributes FINAL
+                              WHERE attribute_key IN ('order_creation_date_time', 'premium_amount')
+                                AND plan_order_id IN (SELECT plan_order_id FROM replicadb_plan_orders WHERE plan_instance_id IN (${BAJAJ_HPR},${BAJAJ_MHCP}))
+                              GROUP BY plan_order_id) policy_details ON po.plan_order_id = policy_details.plan_order_id
+                   WHERE po.plan_instance_id IN (${BAJAJ_HPR},${BAJAJ_MHCP})
+                     AND po.type_id NOT IN (${INTERNAL})
+                     AND po._ab_cdc_deleted_at IS NULL
+                   GROUP BY nop, date, category, revenue),
+                voluntary_flex AS
+                  (SELECT toString(o.id) AS nop,
+                          toDate32OrNull(toString(o.date)) AS date,
+                          'Voluntary Flex' AS category,
+                          toFloat64OrNull(toString(o.amount)) AS revenue,
+                          toInt64(o.sale_order_id) AS sale_order_id,
+                          coalesce(nullIf(lp.product_name, ''), '-') AS product_name
+                   FROM replicadb_orders o FINAL
+                   LEFT JOIN lu_product lp ON o.product_id = lp.id
+                   WHERE o.status = '1' AND o.invoice_id IS NOT NULL
+                     AND o.customer_id NOT IN (${INTERNAL})
+                     AND o.payment_status = '1' AND o._ab_cdc_deleted_at IS NULL
+                     AND ${WINDOW('o.date')}
+                     AND o.product_id IN (SELECT distinct product_id FROM replicadb_plan_builder_product_mappings WHERE product_id NOT IN (${VOLUNTARY_EXCLUDED}))),
+                alumni_program AS
+                  (SELECT toString(o.sale_order_id) AS nop,
+                          toDate32OrNull(toString(o.date)) AS date,
+                          'Alumni Program' AS category,
+                          oi.item_price AS revenue,
+                          toInt64(o.sale_order_id) AS sale_order_id,
+                          coalesce(nullIf(lp.product_name, ''), '-') AS product_name
+                   FROM replicadb_orders o FINAL
+                   LEFT JOIN (SELECT oi.order_id, i.description, SUM(toFloat64OrNull(toString(oi.actual_price))) AS item_price
+                              FROM replicadb_order_items oi
+                              LEFT JOIN replicadb_items i ON oi.item_id = i.id
+                              WHERE oi._ab_cdc_deleted_at IS NULL AND i._ab_cdc_deleted_at IS NULL
+                                AND oi.order_id IN (SELECT sale_order_id FROM replicadb_orders WHERE ${WINDOW('date')})
+                                AND (i.description IN ('Platform Facilitation Fee', 'Platform Fee', 'Payment gateway and transfer charges', 'Platform fees') OR i.description LIKE '%OPD%')
+                              GROUP BY 1, 2) oi ON o.sale_order_id = oi.order_id
+                   LEFT JOIN lu_product lp ON o.product_id = lp.id
+                   WHERE o.status = '1' AND o.invoice_id IS NOT NULL
+                     AND o.customer_id NOT IN (${INTERNAL})
+                     AND o._ab_cdc_deleted_at IS NULL
+                     AND ${WINDOW('o.date')}
+                     AND o.product_id IN (${ALUMNI_PRODUCTS})),
+                d2c AS
+                  (SELECT toString(o.sale_order_id) AS nop,
+                          toDate32OrNull(toString(o.date)) AS date,
+                          ${CATEGORY} AS category,
+                          toFloat64OrNull(toString(o.amount)) AS revenue,
+                          min(toInt64(o.sale_order_id)) AS sale_order_id,
+                          min(coalesce(nullIf(p.product_name, ''), '-')) AS product_name
+                   FROM replicadb_orders o FINAL
+                   LEFT JOIN replicadb_products p FINAL ON o.product_id = p.id
+                   LEFT JOIN replicadb_product_attributes pa FINAL ON o.product_id = pa.product_id AND pa.attribute_key = 'product_group'
+                   WHERE o.status = '1' AND o._ab_cdc_deleted_at IS NULL AND p._ab_cdc_deleted_at IS NULL AND pa._ab_cdc_deleted_at IS NULL
+                     AND o.customer_id NOT IN (${INTERNAL})
+                     AND o.payment_status = '1' AND o.invoice_id IS NOT NULL
+                     AND ${WINDOW('o.date')}
+                     AND o.product_id NOT IN (SELECT distinct product_id FROM replicadb_plan_builder_product_mappings)
+                     AND o.product_id NOT IN (${ALUMNI_PRODUCTS})
+                   GROUP BY nop, date, category, revenue)
+                SELECT w.nop AS nop, w.date AS date, w.category AS category, w.revenue AS revenue,
+                       coalesce(nullIf(lc.community_name, ''), '-') AS community_name, w.product_name AS product_name
+                FROM (SELECT * FROM bajaj_hpr_mhcp
+                      UNION ALL SELECT * FROM d2c WHERE category NOT IN ('Others')
+                      UNION ALL SELECT * FROM voluntary_flex
+                      UNION ALL SELECT * FROM alumni_program) AS w
+                LEFT JOIN lu_community lc ON w.sale_order_id = toInt64(lc.order_id)) AS u
+          WHERE ${WINDOW('u.date')}) AS v`;
 
 type Dim = 'categories' | 'communities' | 'products';
 const COLUMN: Record<Dim, string> = {
@@ -89,14 +167,8 @@ const filters = (dims: Dim[]): Record<string, ParamSpec> =>
 const ALL: Dim[] = ['categories', 'communities', 'products'];
 
 const money = (expr: string) => `round(toFloat64(${expr}), 2)`;
-/* A window reproduces the BI query's created_at floor, which is 1 April of the
-   current financial year. The scan is widened to cover every window, so the
-   floor is applied per window, at 1 April of the year the window starts in: an
-   order counts if it is dated inside the window and was created on or after that
-   (the latest creation among rows collapsed into one order, since the BI query
-   floors rows before it deduplicates). */
-const inWindow = (a: string, b: string) =>
-  `${win('v.date', a, b)} AND greaterOrEquals(v.created_at, ${fyFloor(a)})`;
+/* A window is the dates it covers; the scan is widened to cover every window. */
+const inWindow = (a: string, b: string) => win('v.date', a, b);
 const windowed = (prefix: string, a: string, b: string) =>
   `countIf(${inWindow(a, b)}) AS ${prefix}_orders,
        ${money(`sumIf(v.amount, ${inWindow(a, b)})`)} AS ${prefix}_gwp`;

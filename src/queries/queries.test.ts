@@ -50,15 +50,24 @@ describe.each(Object.entries(CATALOG))('%s', (key, def) => {
 describe('D2C category mapping', () => {
   const sql = CATALOG.northstar_d2c_by_category?.sql ?? '';
 
-  it('puts CultPass Elite in Cult and Cult Pro+OnePass in its own category', () => {
-    expect(sql).toContain("WHEN p.product_name IN ('CultPass Elite') THEN 'Cult'");
-    expect(sql).toContain("WHEN p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro+One Pass'");
-    expect(sql).not.toContain('cult_fit_custom_payment');
+  it('unions the four sources of the Sales Performance query', () => {
+    for (const source of ['bajaj_hpr_mhcp AS', 'voluntary_flex AS', 'alumni_program AS', 'd2c AS']) {
+      expect(sql).toContain(source);
+    }
+    for (const category of ["'BAJAJ HPR'", "'BAJAJ MHCP'", "'Voluntary Flex'", "'Alumni Program'"]) {
+      expect(sql).toContain(category);
+    }
   });
 
-  it('makes voluntary plans their own category, ahead of every other rule', () => {
-    const rules = sql.split('WHEN ');
-    expect(rules[1]).toContain("lower(p.product_name) LIKE '%voluntary%' OR lower(c.community_name) LIKE '%voluntary%' THEN 'Voluntary'");
+  it('puts CultPass Elite in Cult and Cult Pro+OnePass in its own category', () => {
+    expect(sql).toContain("pa.attribute_value = 'cult_fit_custom_payment' AND p.product_name IN ('CultPass Elite') THEN 'Cult'");
+    expect(sql).toContain("p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro + OnePass'");
+    expect(sql).toContain("WHEN p.id = 2672 THEN 'Finance Buddha'");
+  });
+
+  it('leaves Others out of D2C and applies no created_at floor', () => {
+    expect(sql).toContain("category NOT IN ('Others')");
+    expect(sql).not.toContain('created_at');
   });
 });
 
@@ -81,14 +90,13 @@ describe('the catalogue', () => {
     expect(sql).toContain("o.payment_status = '1'");
     expect(sql).toContain('community_id IN (814, 62)');
     expect(sql).toContain("!= 'Others'");
-    expect(sql).toContain('greaterOrEquals(o.created_at, if(toMonth({scan_from:Date}) > 3, makeDate(toYear({scan_from:Date}), 4, 1)');
   });
 
-  it('counts an order once per distinct BI-query row, with product_name outside the grouping', () => {
+  it('counts an order once per distinct BI-query row, with product and program outside the grouping', () => {
     const sql = CATALOG.northstar_d2c_by_category?.sql ?? '';
-    expect(sql).toContain('min(t.product_name) AS product_name');
-    expect(sql).toMatch(/GROUP BY t\.sale_order_id, t\.date, t\.product_category, t\.actual_price, t\.community_benefit_price, t\.amount, t\.health_wallet_cover, t\.community_name/);
-    expect(sql).not.toMatch(/GROUP BY[^)]*t\.product_name/);
+    expect(sql).toContain('GROUP BY nop, date, category, revenue');
+    expect(sql).toContain("min(coalesce(nullIf(p.product_name, ''), '-')) AS product_name");
+    expect(sql).not.toMatch(/GROUP BY nop, date, category, revenue, [a-z_]*product/);
   });
 
   it('lets a ranked list ignore its own filter so alternatives stay visible', () => {

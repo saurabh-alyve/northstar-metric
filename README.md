@@ -110,12 +110,12 @@ queries to `src/queries`, an entry to `src/config/dashboards.ts`, and a page to
 - **Any date range.** The pickers have no limits. The comparison period is computed from the selection; ranges with no data
   show as zero.
 - **Compare with.** One selector (DoD, WoW, MoM, YoY) sets the comparison period for the whole page: the selected date range moved back a day, a week, a month or a year. Every comparison follows it together with the date range: the KPI changes, the dotted trend line, the selected-period-vs-comparison chart, the summary-table comparison columns and the takeaways. The query returns it as the `cmp_*` window beside the selected one; there are no separate this-month windows.
-- **Voluntary plans** are their own D2C category: any order whose product or program name contains "voluntary". They are taken out of whatever category the shared query would have put them in (or out of Others, which it excludes), so D2C category totals now differ from the shared query by design.
+- **D2C sources.** The D2C base query is the shared Sales Performance query: Bajaj HPR / MHCP policies, Voluntary Flex, Alumni Program and the D2C product categories (Others excluded), with no `created_at` floor. Program and product come from lookups added on top and never change a count.
 - **One query per widget family**, not per chart: `by_category` / `by_channel` feeds the
   KPIs, split, month comparison, table and takeaways at once. The backend caps results at
   1,000 rows, so every query aggregates in SQL.
 - **Old periods.** The queries were run against 2024 and 2019 windows as well as recent ones (`npm run check:queries` does both). Legacy policies without a price attribute exist there, so the price casts are NULL-safe.
-- **Totals match the BI queries.** For the same dates the D2C and Alliances queries return exactly the original BI queries' counts and sums, including the original `created_at` floor (D2C: 1 April of the financial year, applied per comparison window; Alliances: only the ID source's 1 April 2026 floor, as in the BI query). D2C is also reconciled against the shared Sales Performance query's category mapping, including the separate Cult Pro+One Pass category.
+- **Totals match the BI queries.** For the same dates the D2C and Alliances queries return exactly the original BI queries' counts and sums, including the original `created_at` floor (D2C: none; Alliances: only the ID source's 1 April 2026 floor, as in the BI query).
 - **Cold warehouse.** The first query after a quiet spell can time out; the transport
   retries twice before showing an error.
 - Alliances' ten-source policy union (nine sources plus BG CFH; Chola is dated by creation date) (`src/queries/alliance-union.ts`) is the original
