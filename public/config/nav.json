@@ -6,7 +6,7 @@
       "label": "D2C",
       "icon": "bag",
       "pages": [
-        { "id": "sales", "label": "Sales Performance", "dashboard": "d2c" }
+        { "id": "sales", "label": "D2C dashboard", "dashboard": "d2c" }
       ]
     },
     {

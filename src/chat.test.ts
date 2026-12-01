@@ -27,7 +27,6 @@ beforeEach(() => {
     if (key === 'northstar_d2c_by_category') return BY_CATEGORY;
     if (key === 'northstar_d2c_monthly') return [{ month: '2026-10-01', name: 'Cult', orders: 5, gwp: 50 }, { month: '2026-09-01', name: 'Cult', orders: 9, gwp: 90 }];
     if (key === 'northstar_d2c_dow') return [{ dow: 2, orders: 14, gwp: 140 }];
-    if (key === 'northstar_d2c_top_programs') return [{ name: 'IBM Wellness', orders: 3, gwp: 300, top_category: 'Cult' }];
     return [];
   });
 });
@@ -59,7 +58,7 @@ describe('reading the question', () => {
 describe('askChat', () => {
   it('greets with what it can answer, and runs no query', async () => {
     const r = await askChat(scope, 'hi');
-    expect(r.answer).toContain('Sales Performance');
+    expect(r.answer).toContain('D2C dashboard');
     expect(r.suggestions?.length).toBeGreaterThan(3);
     expect(runQuery).not.toHaveBeenCalled();
   });
@@ -68,7 +67,7 @@ describe('askChat', () => {
     await askChat({ ...scope, selected: { categories: ['Cult'] } }, 'revenue');
     const [key, params] = runQuery.mock.calls[0] as [string, Record<string, unknown>];
     expect(key).toBe('northstar_d2c_by_category');
-    expect(params).toMatchObject({ from: '2026-04-01', to: '2026-10-28', cmp_from: '2026-03-01', cmp_to: '2026-09-28', categories: ['Cult'], communities: [], products: [] });
+    expect(params).toMatchObject({ from: '2026-04-01', to: '2026-10-28', cmp_from: '2026-04-01', cmp_to: '2026-09-28', categories: ['Cult'] });
   });
 
   it('answers a total with its change against the comparison period', async () => {
@@ -118,12 +117,6 @@ describe('askChat', () => {
     expect(d.answer).toContain('**Tuesday**');
   });
 
-  it('lists top programs through the dashboard\'s program query, ordered by the measure', async () => {
-    const r = await askChat(scope, 'top programs');
-    const call = runQuery.mock.calls.find((c) => c[0] === 'northstar_d2c_top_programs') as [string, Record<string, unknown>];
-    expect(call[1]).toMatchObject({ scan_from: '2026-04-01', scan_to: '2026-10-28', order_by: 'gwp' });
-    expect(r.rows?.[0]?.label).toBe('IBM Wellness');
-  });
 
   it('gives a snapshot with the KPIs and takeaways', async () => {
     const r = await askChat(scope, 'give me a snapshot');

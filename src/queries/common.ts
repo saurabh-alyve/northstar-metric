@@ -22,8 +22,8 @@ export const WINDOW_PARAMS: Record<string, ParamSpec> = {
   ...SCAN_PARAMS,
   from: date('Selected period start.'),
   to: date('Selected period end.'),
-  cmp_from: date('Comparison period start: the selected period moved back a day, week, month or year.'),
-  cmp_to: date('Comparison period end.'),
+  cmp_from: date('Comparison period start: the selected start, or the start moved back when the shifted end would precede it.'),
+  cmp_to: date('Comparison period end: the selected end moved back a day, week, month or year.'),
 };
 
 export const GRAN_PARAM: ParamSpec = {

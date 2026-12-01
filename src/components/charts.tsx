@@ -20,7 +20,7 @@ const axis = (m: Measure) => (v: number) => fmt(v, m, 1);
 const bucketLabel = (key: string, gran: Gran): string =>
   gran === 'month' ? `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(2, 4)}` : gran === 'week' ? `wk ${fmtDay(key)}` : fmtDay(key);
 
-const monthName = (key: string): string => MONTHS[Number(key.slice(5, 7)) - 1] ?? key;
+const monthName = (key: string): string => `${MONTHS[Number(key.slice(5, 7)) - 1] ?? key} ${key.slice(2, 4)}`;
 
 export function TrendChart({ points, measure, gran, name, compareName }: { points: TrendPoint[]; measure: Measure; gran: Gran; name: string; compareName: string }) {
   const rows = points.map((p) => ({ label: bucketLabel(p.key, gran), cur: p.cur, cmp: p.cmp }));
@@ -170,6 +170,26 @@ export function BubbleMap({ points, xLabel, yLabel }: { points: Bubble[]; xLabel
           {points.map((p) => <Cell key={p.name} fill={p.color} fillOpacity={0.75} stroke={p.color} />)}
         </Scatter>
       </ScatterChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** One stacked bar per month, one segment per business line. */
+export function StackedMonthBars({ months, series, measure }: {
+  months: { month: string; values: Record<string, number> }[];
+  series: { name: string; color: string }[]; measure: Measure;
+}) {
+  const rows = months.map((m) => ({ label: monthName(m.month), ...m.values }));
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={false} />
+        <YAxis tick={TICK} tickLine={false} axisLine={false} width={64} tickFormatter={axis(measure)} />
+        <Tooltip cursor={{ fill: 'rgba(127,140,240,.08)' }} contentStyle={TIP_STYLE} labelStyle={TIP_LABEL} itemStyle={TIP_ITEM} formatter={(v) => fmt(Number(v), measure)} />
+        <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+        {series.map((s) => <Bar key={s.name} dataKey={s.name} stackId="lines" fill={s.color} maxBarSize={46} isAnimationActive={false} />)}
+      </BarChart>
     </ResponsiveContainer>
   );
 }

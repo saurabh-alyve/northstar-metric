@@ -14,7 +14,8 @@ const rule = {
 
 const SAMPLE: Record<string, unknown> = {
   scan_from: '2026-01-01', scan_to: '2026-03-31', from: '2026-02-01', to: '2026-03-31',
-  cmp_from: '2025-12-01', cmp_to: '2026-01-31', };
+  cmp_from: '2025-12-01', cmp_to: '2026-01-31', day: '2026-03-31', window_from: '2026-03-01',
+};
 
 describe.each(Object.entries(CATALOG))('%s', (key, def) => {
   const used = placeholdersIn(def.sql);
@@ -47,60 +48,30 @@ describe.each(Object.entries(CATALOG))('%s', (key, def) => {
   });
 });
 
-describe('D2C category mapping', () => {
-  const sql = CATALOG.northstar_d2c_by_category?.sql ?? '';
-
-  it('unions the four sources of the Sales Performance query', () => {
-    for (const source of ['bajaj_hpr_mhcp AS', 'voluntary_flex AS', 'alumni_program AS', 'd2c AS']) {
-      expect(sql).toContain(source);
+describe('the bi_layers sources', () => {
+  it('reads D2C only from bi_layers.d2c_sales, counting an order once per nop', () => {
+    for (const [key, def] of Object.entries(CATALOG)) {
+      if (!key.startsWith('northstar_d2c_')) continue;
+      expect(def.sql).toContain('bi_layers.d2c_sales');
+      expect(def.sql).not.toContain('replicadb_');
     }
-    for (const category of ["'BAJAJ HPR'", "'BAJAJ MHCP'", "'Voluntary Flex'", "'Alumni Program'"]) {
-      expect(sql).toContain(category);
+    expect(CATALOG.northstar_d2c_by_category?.sql).toContain('uniqExactIf(v.nop');
+    expect(CATALOG.northstar_d2c_by_category?.sql).toContain("v.product_category != 'Others'");
+  });
+
+  it('reads Alliances only from bi_layers.alliances_sales', () => {
+    for (const [key, def] of Object.entries(CATALOG)) {
+      if (!key.startsWith('northstar_alliances_')) continue;
+      expect(def.sql).not.toContain('replicadb_');
     }
+    expect(CATALOG.northstar_alliances_by_channel?.sql).toContain('bi_layers.alliances_sales');
   });
 
-  it('puts CultPass Elite in Cult and Cult Pro+OnePass in its own category', () => {
-    expect(sql).toContain("pa.attribute_value = 'cult_fit_custom_payment' AND p.product_name IN ('CultPass Elite') THEN 'Cult'");
-    expect(sql).toContain("p.product_name IN ('Cult Pro+OnePass') THEN 'Cult Pro + OnePass'");
-    expect(sql).toContain("WHEN p.id = 2672 THEN 'Finance Buddha'");
-  });
-
-  it('leaves Others out of D2C and applies no created_at floor', () => {
-    expect(sql).toContain("category NOT IN ('Others')");
-    expect(sql).not.toContain('created_at');
-  });
-});
-
-describe('the catalogue', () => {
-  it('uses the ten alliance sources, with only the ID source date floor', () => {
-    const sql = CATALOG.northstar_alliances_by_channel?.sql ?? '';
-    for (const source of ['neo AS', 'id_old_structure AS', 'muthoot AS', 'neo_alyve_user AS', 'chola AS', 'lic_hfl AS', 'mribs AS', 'bajaj_electronics AS', 'vastu AS', 'cfh AS']) {
-      expect(sql).toContain(source);
+  it('counts an alliance policy once, keeping rows without a policy id', () => {
+    for (const key of ['northstar_alliances_by_channel', 'northstar_alliances_trend', 'northstar_alliances_monthly', 'northstar_alliances_dow', 'northstar_alliances_ftd']) {
+      const sql = CATALOG[key]?.sql ?? '';
+      expect(sql).toContain('GROUP BY s.channel, s.policy_id');
+      expect(sql).toContain('s.policy_id IS NULL');
     }
-    expect(sql.match(/2026-04-01/g)).toHaveLength(1);
-    expect(sql).toContain("greaterOrEquals(DATE(po.created_at), toDate('2026-04-01'))");
-    expect(sql).not.toContain('floor_date');
-    expect(sql).toContain("DATE(po.created_at) AS purchase_date, p.price, 'Chola Finance'");
-    expect(sql).toContain("'BG CFH' AS channel");
-  });
-
-  it('keeps the D2C order exclusions of the original query', () => {
-    const sql = CATALOG.northstar_d2c_by_category?.sql ?? '';
-    expect(sql).toContain("o.status = '1'");
-    expect(sql).toContain("o.payment_status = '1'");
-    expect(sql).toContain('community_id IN (814, 62)');
-    expect(sql).toContain("!= 'Others'");
-  });
-
-  it('counts an order once per distinct BI-query row, with product and program outside the grouping', () => {
-    const sql = CATALOG.northstar_d2c_by_category?.sql ?? '';
-    expect(sql).toContain('GROUP BY nop, date, category, revenue');
-    expect(sql).toContain("min(coalesce(nullIf(p.product_name, ''), '-')) AS product_name");
-    expect(sql).not.toMatch(/GROUP BY nop, date, category, revenue, [a-z_]*product/);
-  });
-
-  it('lets a ranked list ignore its own filter so alternatives stay visible', () => {
-    expect(Object.keys(CATALOG.northstar_d2c_top_programs?.params ?? {})).not.toContain('communities');
-    expect(Object.keys(CATALOG.northstar_d2c_top_products?.params ?? {})).not.toContain('products');
   });
 });

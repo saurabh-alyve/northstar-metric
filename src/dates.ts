@@ -50,6 +50,8 @@ export const fmtDate = (s: string): string => {
   const d = parse(s);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
+/** dd/mm/yyyy, as dates are written in tooltips. */
+export const fmtSlash = (s: string): string => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 export const fmtDay = (s: string): string => {
   const d = parse(s);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;

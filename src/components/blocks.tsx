@@ -64,7 +64,7 @@ export function HeatTable({ rows, months, measure, colorOf }: {
     <div className="scroll">
       <table className="heat">
         <thead>
-          <tr><th />{months.map((m) => <th key={m}>{MONTHS[Number(m.slice(5, 7)) - 1]}</th>)}<th>Total</th></tr>
+          <tr><th />{months.map((m) => <th key={m}>{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(2, 4)}</th>)}<th>Total</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => {

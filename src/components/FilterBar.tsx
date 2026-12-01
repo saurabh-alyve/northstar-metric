@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { Seg } from './ui';
 import { MultiSelect, type Option } from './MultiSelect';
-import { fmtDate } from '../dates';
+import { fmtDate, fmtSlash } from '../dates';
 import { PRESETS, type PresetId } from '../presets';
 import type { Measure } from '../format';
-import { COMPARES, compareOf, type CompareId, type Range } from '../windows';
+import { COMPARES, compareOf, shiftRange, type CompareId, type Range } from '../windows';
 
 
 export interface FilterField {
@@ -17,18 +18,26 @@ const plural = (word: string): string => {
 
 /** The strip at the top of every dashboard. Dates are free: any start and end the
  *  user picks, with no limit from what the warehouse happens to hold. */
-export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure, compare, onCompare, moneyLabel, countLabel, fields, onField, onReset }: {
+export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure, compare, onCompare, moneyLabel, countLabel, fields, onField, onReset, today = false }: {
   range: Range; preset: PresetId | null; onPreset: (p: PresetId) => void; onRange: (r: Range) => void;
   measure: Measure; onMeasure: (m: Measure) => void; compare: CompareId; onCompare: (c: CompareId) => void;
   moneyLabel: string; countLabel: string;
   fields: FilterField[]; onField: (id: string, next: string[]) => void; onReset: () => void;
+  /** Offer the Today preset. */
+  today?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="filters">
+    <div className={`filters${open ? ' open' : ''}`}>
+      <button type="button" className="ftoggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span>Filters</span>
+        <small>{fmtDate(range.from)} – {fmtDate(range.to)} · {compareOf(compare).short} · {measure === 'money' ? moneyLabel : countLabel}</small>
+        <i>{open ? '▴' : '▾'}</i>
+      </button>
       <div className="fbar">
         <div className="fg">
           <label>Date range</label>
-          <Seg value={(preset ?? '') as PresetId} options={PRESETS.map((p) => ({ id: p.id, label: p.label }))} onChange={onPreset} label="Date range" />
+          <Seg value={(preset ?? '') as PresetId} options={PRESETS.filter((p) => today || p.id !== 'today').map((p) => ({ id: p.id, label: p.label }))} onChange={onPreset} label="Date range" />
         </div>
         <div className="fg">
           <label htmlFor="from">Custom dates</label>
@@ -44,7 +53,10 @@ export function FilterBar({ range, preset, onPreset, onRange, measure, onMeasure
         </div>
         <div className="fg">
           <label>Compare with</label>
-          <Seg value={compare} options={COMPARES.map((c) => ({ id: c.id, label: c.short }))} onChange={onCompare} label="Compare with" />
+          <Seg value={compare} options={COMPARES.map((c) => {
+            const other = shiftRange(range, c.id);
+            return { id: c.id, label: c.short, title: `Current: ${fmtSlash(range.from)} – ${fmtSlash(range.to)} vs ${fmtSlash(other.from)} – ${fmtSlash(other.to)}` };
+          })} onChange={onCompare} label="Compare with" />
         </div>
         <div className="break" />
         {fields.map((f) => (

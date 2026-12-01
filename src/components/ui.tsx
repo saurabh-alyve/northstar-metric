@@ -48,12 +48,12 @@ export function Card({ title, tip, note, actions, children, className }: {
 }
 
 export function Seg<T extends string>({ value, options, onChange, label }: {
-  value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label?: string;
+  value: T; options: { id: T; label: string; title?: string }[]; onChange: (v: T) => void; label?: string;
 }) {
   return (
     <div className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.id} type="button" className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>{o.label}</button>
+        <button key={o.id} type="button" title={o.title} className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>{o.label}</button>
       ))}
     </div>
   );
@@ -66,7 +66,7 @@ export function Change({ now, before, caption }: { now: number; before: number; 
   const tone = Math.abs(p) < 0.05 ? 'z' : p >= 0 ? 'p' : 'n';
   return (
     <>
-      <span className={`chg ${tone}`}>{p >= 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span>
+      <span className={`chg ${tone}`}>{tone === 'z' ? '' : p >= 0 ? '▲ ' : '▼ '}{Math.abs(p).toFixed(1)}%</span>
       {caption && <small>{caption}</small>}
     </>
   );

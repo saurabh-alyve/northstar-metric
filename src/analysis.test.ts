@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   alignTrend, autoGran, bucketKeys, dowAverages, effectiveGran, heatRows, parseDim, parseMonthly, ranked, sumWin,
-  takeaways, topWithOthers, weekdayCounts, activeByMonth, monthTotals,
+  takeaways, topWithOthers, weekdayCounts, activeByMonth, monthTotals, declineAlerts,
 } from './analysis';
 import { addDays, weekday } from './dates';
 import type { Row } from './types';
@@ -168,5 +168,31 @@ describe('month views', () => {
     const a = activeByMonth(monthly, months);
     expect(a.map((m) => m.active)).toEqual([0, 2, 1]);
     expect(a[2]?.ticket).toBe(10);
+  });
+});
+
+describe('declineAlerts', () => {
+  const mk = (name: string, vals: [string, number][]) => vals.map(([month, g]) => ({ month, name, o: g / 100, g }));
+  const data = [
+    ...mk('Steady', [['2026-08-01', 100], ['2026-09-01', 100], ['2026-10-01', 100], ['2026-11-01', 95], ['2026-12-01', 1]]),
+    ...mk('Falling', [['2026-08-01', 170], ['2026-09-01', 220], ['2026-10-01', 80], ['2026-11-01', 85]]),
+    ...mk('Dark', [['2026-08-01', 50], ['2026-09-01', 10], ['2026-10-01', 5]]),
+    ...mk('Tiny', [['2026-08-01', 1], ['2026-09-01', 1], ['2026-10-01', 1]]),
+  ];
+
+  it('flags drops of 40% or more against the three months before, largest loss first', () => {
+    const alerts = declineAlerts(data, '2026-12-01', 'money');
+    expect(alerts.map((a) => a.name)).toEqual(['Falling', 'Dark']);
+    expect(alerts[0]?.month).toBe('2026-11-01');
+    expect(alerts[0]?.change).toBeCloseTo(85 / (470 / 3) - 1);
+  });
+
+  it('marks a row that sold nothing in the last month as gone dark', () => {
+    expect(declineAlerts(data, '2026-12-01', 'money').find((a) => a.name === 'Dark')?.dark).toBe(true);
+  });
+
+  it('ignores immaterial rows and the in-progress month', () => {
+    const alerts = declineAlerts(data, '2026-12-15', 'money');
+    expect(alerts.some((a) => a.name === 'Tiny' || a.name === 'Steady')).toBe(false);
   });
 });

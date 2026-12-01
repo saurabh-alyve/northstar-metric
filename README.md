@@ -84,7 +84,7 @@ is one the dashboard shows.
 
 It understands: a snapshot, totals and averages, a named category or channel, top
 rankings, share, fastest growing and declining, comparisons (DoD, WoW, MoM, YoY),
-the monthly trend, the busiest weekday, and (D2C) top programs and products.
+the monthly trend, the busiest weekday.
 
 ## Structure
 
@@ -110,12 +110,12 @@ queries to `src/queries`, an entry to `src/config/dashboards.ts`, and a page to
 - **Any date range.** The pickers have no limits. The comparison period is computed from the selection; ranges with no data
   show as zero.
 - **Compare with.** One selector (DoD, WoW, MoM, YoY) sets the comparison period for the whole page: the selected date range moved back a day, a week, a month or a year. Every comparison follows it together with the date range: the KPI changes, the dotted trend line, the selected-period-vs-comparison chart, the summary-table comparison columns and the takeaways. The query returns it as the `cmp_*` window beside the selected one; there are no separate this-month windows.
-- **D2C sources.** The D2C base query is the shared Sales Performance query: Bajaj HPR / MHCP policies, Voluntary Flex, Alumni Program and the D2C product categories (Others excluded), with no `created_at` floor. Program and product come from lookups added on top and never change a count.
+- **Sources.** D2C reads `bi_layers.d2c_sales` (order number, date, category, revenue) and Alliances reads `bi_layers.alliances_sales` (policy id, purchase date, price, channel). There are no raw `replicadb_*` queries in this app. An order is a distinct order number; revenue is the sum of its rows; "Others" is hidden. With no program or product columns in the table, D2C filters by category only. There is no fixed date floor in either query.
 - **One query per widget family**, not per chart: `by_category` / `by_channel` feeds the
   KPIs, split, month comparison, table and takeaways at once. The backend caps results at
   1,000 rows, so every query aggregates in SQL.
 - **Old periods.** The queries were run against 2024 and 2019 windows as well as recent ones (`npm run check:queries` does both). Legacy policies without a price attribute exist there, so the price casts are NULL-safe.
-- **Totals match the BI queries.** For the same dates the D2C and Alliances queries return exactly the original BI queries' counts and sums, including the original `created_at` floor (D2C: none; Alliances: only the ID source's 1 April 2026 floor, as in the BI query).
+- **Totals match the BI queries.** For the same dates the D2C and Alliances queries return exactly the original BI queries' counts and sums, with no fixed date floor in either (the ID source's 1 April 2026 floor in the BI query is replaced by the requested window).
 - **Cold warehouse.** The first query after a quiet spell can time out; the transport
   retries twice before showing an error.
 - Alliances' ten-source policy union (nine sources plus BG CFH; Chola is dated by creation date) (`src/queries/alliance-union.ts`) is the original

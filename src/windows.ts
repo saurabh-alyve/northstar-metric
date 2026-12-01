@@ -26,13 +26,17 @@ export const COMPARES: Compare[] = [
 
 export const compareOf = (id: CompareId): Compare => COMPARES.find((c) => c.id === id) ?? COMPARES[2]!;
 
-/** The selected period moved back by the comparison step: the same calendar dates
- *  a day, a week, a month or a year earlier. A month-end clamps to the shorter
- *  month, and 29 Feb to 28 Feb. */
+/** The period the selection is compared with: the same start date, with the end
+ *  date moved back a day, a week, a month or a year (a month-end clamps to the
+ *  shorter month, 29 Feb to 28 Feb). So "this FY" on 27 Nov against a month
+ *  earlier is 1 Apr to 27 Oct. When that would end before the start (a short
+ *  range such as one day, or month to date), both ends move back instead, so the
+ *  window keeps its length. */
 export function shiftRange(range: Range, id: CompareId): Range {
   const back = (d: string): string =>
     id === 'dod' ? addDays(d, -1) : id === 'wow' ? addDays(d, -7) : addMonths(d, id === 'mom' ? -1 : -12);
-  return { from: back(range.from), to: back(range.to) };
+  const to = back(range.to);
+  return to >= range.from ? { from: range.from, to } : { from: back(range.from), to };
 }
 
 export interface Windows extends Range {

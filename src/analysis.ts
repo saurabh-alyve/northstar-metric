@@ -198,7 +198,7 @@ export function takeaways(rows: DimRow[], w: TakeawayWords): Takeaway[] {
       out.push({
         tone: 'amber',
         text: `Highest ${w.money} per ${w.unit}: **${spender.name}** at about ${inr(spender.cur.g / spender.cur.o, 1)}`
-          + (w.minForTicket > 1 ? ` (${w.noun}s with ${w.minForTicket}+ ${plural(w.unit)}).` : '.'),
+          + (w.minForTicket > 1 ? ` (${plural(w.noun)} with ${w.minForTicket}+ ${plural(w.unit)}).` : '.'),
       });
     }
   } else {
@@ -233,3 +233,45 @@ export function topWithOthers(rows: DimRow[], m: Measure, limit: number): { show
   return { shown: all.slice(0, limit), rest, restValue: rest.reduce((s, r) => s + pick(r.cur, m), 0) };
 }
 
+
+/* ── Decline alerts ────────────────────────────────────────────────────────── */
+
+export interface DeclineAlert {
+  name: string;
+  /** The last complete month (first day). */
+  month: string;
+  last: number;
+  /** Average of the three complete months before it. */
+  baseline: number;
+  /** last / baseline - 1; -1 when it has gone dark. */
+  change: number;
+  dark: boolean;
+}
+
+/** Rows whose last complete month fell well below the average of the three months
+ *  before it, or that sold before and sold nothing in it ("gone dark"). Only
+ *  rows that mattered are reported: a baseline of at least `minShare` of the
+ *  all-rows baseline. Largest loss first. Uses complete months only, so the
+ *  in-progress month never raises an alarm. */
+export function declineAlerts(rows: MonthRow[], asOf: string, m: Measure, drop = 0.4, minShare = 0.005): DeclineAlert[] {
+  const last = addMonths(monthStart(asOf), -1);
+  const before = [addMonths(last, -3), addMonths(last, -2), addMonths(last, -1)];
+  const value = (r: MonthRow) => (m === 'money' ? r.g : r.o);
+  const byName = new Map<string, { last: number; base: number }>();
+  for (const r of rows) {
+    const e = byName.get(r.name) ?? { last: 0, base: 0 };
+    if (r.month === last) e.last += value(r);
+    else if (before.includes(r.month)) e.base += value(r);
+    byName.set(r.name, e);
+  }
+  const totalBase = [...byName.values()].reduce((a, e) => a + e.base / 3, 0);
+  const out: DeclineAlert[] = [];
+  for (const [name, e] of byName) {
+    const baseline = e.base / 3;
+    if (baseline <= 0 || baseline < totalBase * minShare) continue;
+    const change = e.last / baseline - 1;
+    if (change > -drop) continue;
+    out.push({ name, month: last, last: e.last, baseline, change, dark: e.last === 0 });
+  }
+  return out.sort((a, b) => (b.baseline - b.last) - (a.baseline - a.last));
+}

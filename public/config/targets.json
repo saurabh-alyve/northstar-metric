@@ -1,0 +1,7 @@
+{
+  "_comment": "Financial-year targets, in rupees (revenue for D2C, premium for Alliances). Key each year by its label, e.g. \"2026-27\". total is the whole dashboard; rows are optional per business line or category (D2C) or per channel (Alliances), by the exact name shown on the page. Leave a value null when there is no target.",
+  "2026-27": {
+    "d2c": { "total": null, "rows": {} },
+    "alliances": { "total": null, "rows": {} }
+  }
+}

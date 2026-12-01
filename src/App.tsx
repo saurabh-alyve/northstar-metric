@@ -67,7 +67,7 @@ export default function App() {
   return (
     <>
       <Shell nav={nav} active={active} onNavigate={navigate} session={boot.session} onSignOut={signOut}>
-        {config ? <Dashboard key={config.id} config={config} /> : <div className="dash"><div className="err">That page does not exist.</div></div>}
+        {config ? (<Dashboard key={config.id} config={config} />) : <div className="dash"><div className="err">That page does not exist.</div></div>}
       </Shell>
       <TipLayer />
       <ChatWidget />

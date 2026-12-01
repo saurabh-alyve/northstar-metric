@@ -36,13 +36,16 @@ export interface DashboardConfig {
     money: string; moneyChip: string; count: string; unit: string; ticket: string; perDay: string;
     moneyTip: string; countTip: string;
   };
-  keys: { byDim: string; trend: string; monthly: string; dow: string };
+  keys: { byDim: string; trend: string; monthly: string; dow: string; quality?: string };
   /** The first filter is the one that is also the dimension. */
   filters: FilterDef[];
   lists: ListDef[];
   /** Fixed colours by name, or ranked colours assigned from the filter's options. */
   colors: Record<string, string> | null;
-  extras: { bubble: boolean; activeChannels: boolean; concentration: boolean };
+  extras: { bubble: boolean; activeChannels: boolean; concentration: boolean; ftd?: string; today?: boolean };
+  /* extras.ftd names the query that reports the day's figures and data freshness. */
+  /** Business lines: named groups of the dimension's rows, shown as tiles. */
+  lines?: { name: string; color: string; members: string[] }[];
   topN: number;
   heatRows: number;
   minForTicket: number;
@@ -58,10 +61,17 @@ const D2C_COLORS: Record<string, string> = {
   'Medicine': '#a0d6a8', 'Alyve Store': '#8ec6f0', 'At Home / At Centre': '#f5b392', 'Wellness': GREY,
 };
 
+const D2C_LINES = [
+  { name: 'Plans and programs', color: '#7f77dd', members: ['Voluntary Flex', 'Alumni Program', 'Finance Buddha'] },
+  { name: 'Insurance partners', color: '#378add', members: ['BAJAJ HPR', 'BAJAJ MHCP'] },
+  { name: 'Fitness', color: '#1d9e75', members: ['Cult', 'Cult Pro + OnePass', 'Fitpass', 'KLI'] },
+  { name: 'Health and retail', color: '#d88a30', members: ['AHC', 'At Home / At Centre', 'Medicine', 'Alyve Store', 'Lenskart', 'Wellness'] },
+];
+
 export const DASHBOARDS: Record<string, DashboardConfig> = {
   d2c: {
     id: 'd2c',
-    title: 'Sales Performance',
+    title: 'D2C dashboard',
     subtitle: 'Orders and revenue by product category',
     dim: { singular: 'category', plural: 'categories', title: 'Category' },
     words: {
@@ -71,20 +81,14 @@ export const DASHBOARDS: Record<string, DashboardConfig> = {
     },
     keys: {
       byDim: 'northstar_d2c_by_category', trend: 'northstar_d2c_trend',
-      monthly: 'northstar_d2c_monthly', dow: 'northstar_d2c_dow',
+      monthly: 'northstar_d2c_monthly', dow: 'northstar_d2c_dow', quality: 'northstar_d2c_quality',
     },
     filters: [
       { id: 'categories', label: 'Category', param: 'categories', options: { kind: 'static', values: D2C_CATEGORIES }, searchable: false },
-      { id: 'communities', label: 'Program', param: 'communities', options: { kind: 'query', key: 'northstar_d2c_options_programs' }, searchable: true },
-      { id: 'products', label: 'Product', param: 'products', options: { kind: 'query', key: 'northstar_d2c_options_products' }, searchable: true },
     ],
-    lists: [
-      { id: 'programs', title: 'Top programs', key: 'northstar_d2c_top_programs', filterId: 'communities',
-        tip: 'The customer groups (companies or plans) that bring in the most in your selected period. Click a bar to filter the whole dashboard to it.' },
-      { id: 'products', title: 'Top products', key: 'northstar_d2c_top_products', filterId: 'products',
-        tip: 'The best-selling products in your selected period. Click a bar to filter the whole dashboard to it.' },
-    ],
+    lists: [],
     colors: D2C_COLORS,
+    lines: D2C_LINES,
     extras: { bubble: false, activeChannels: false, concentration: false },
     topN: 10,
     heatRows: 12,
@@ -103,14 +107,14 @@ export const DASHBOARDS: Record<string, DashboardConfig> = {
     },
     keys: {
       byDim: 'northstar_alliances_by_channel', trend: 'northstar_alliances_trend',
-      monthly: 'northstar_alliances_monthly', dow: 'northstar_alliances_dow',
+      monthly: 'northstar_alliances_monthly', dow: 'northstar_alliances_dow', quality: 'northstar_alliances_quality',
     },
     filters: [
       { id: 'channels', label: 'Channel', param: 'channels', options: { kind: 'query', key: 'northstar_alliances_options_channels' }, searchable: true },
     ],
     lists: [],
     colors: null,
-    extras: { bubble: true, activeChannels: true, concentration: true },
+    extras: { bubble: true, activeChannels: true, concentration: true, ftd: 'northstar_alliances_ftd', today: true },
     topN: 10,
     heatRows: 12,
     minForTicket: 20,
